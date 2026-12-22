@@ -85,4 +85,32 @@ public class EntraTokenForwarderTests
             Assert.That(response.Headers["Cache-Control"], Does.Contain("no-store"));
         });
     }
+
+    [Test]
+    public async Task ForwardAsync_returns_null_after_one_attempt_when_entra_is_unreachable([Values] bool timesOut)
+    {
+        var attempts = 0;
+        var handler = new StubHttpMessageHandler(_ =>
+        {
+            attempts++;
+
+            throw timesOut ? new TaskCanceledException() : new HttpRequestException();
+        });
+
+        var response = await CreateForwarder(handler).ForwardAsync(Fields, basicCredentials: null);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(response, Is.Null);
+            Assert.That(attempts, Is.EqualTo(1));
+        });
+    }
+
+    [Test]
+    public void CreateHttpClient_times_out_after_15_seconds()
+    {
+        using var client = EntraTokenForwarder.CreateHttpClient();
+
+        Assert.That(client.Timeout, Is.EqualTo(TimeSpan.FromSeconds(15)));
+    }
 }

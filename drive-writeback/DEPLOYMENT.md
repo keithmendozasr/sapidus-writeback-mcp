@@ -445,14 +445,14 @@ The proxy reads these app settings at startup. A missing one never stops the app
 | `DRIVE_WRITEBACK_PUBLIC_BASE_URL` | The `https://` origin clients connect to, with no path | Discovery documents return `503` |
 | `DRIVE_WRITEBACK_CONNECTOR_CLIENT_ID` | `<connector-app-id>`, not the boundary-7a `DRIVE_WRITEBACK_CLIENT_ID` | `/oauth/token` returns `503` |
 
-On a fresh deployment, set all four (with the switch at `true`), apply the `authsettingsV2` payload above, and only then deploy the app. Deploying first would leave `/runtime/webhooks/mcp` open to anyone until Easy Auth is on. To add the proxy to a deployment that is already serving clients, follow the cutover below instead.
+On a fresh deployment, set all four (with the switch at `true`), apply the `authsettingsV2` payload above, and only then deploy the app. Deploying first would leave `/runtime/webhooks/mcp` open to anyone until Easy Auth is on. To add the proxy to a deployment that is already serving clients, follow the cutover below instead. In the commands here, set the switch to `true` for a fresh deployment and `false` for the cutover, which turns it on later.
 
 PowerShell:
 ```powershell
 az functionapp config appsettings set `
   --resource-group <server>-rg `
   --name <server>-func `
-  --settings DRIVE_WRITEBACK_TOKEN_PROXY_ENABLED=false DRIVE_WRITEBACK_PUBLIC_BASE_URL=https://<subdomain>.example.com DRIVE_WRITEBACK_CONNECTOR_CLIENT_ID=<connector-app-id> "DRIVE_WRITEBACK_REFRESH_SCOPE=https://<subdomain>.example.com/runtime/webhooks/mcp/access_as_user offline_access"
+  --settings "DRIVE_WRITEBACK_TOKEN_PROXY_ENABLED=<true|false>" DRIVE_WRITEBACK_PUBLIC_BASE_URL=https://<subdomain>.example.com DRIVE_WRITEBACK_CONNECTOR_CLIENT_ID=<connector-app-id> "DRIVE_WRITEBACK_REFRESH_SCOPE=https://<subdomain>.example.com/runtime/webhooks/mcp/access_as_user offline_access"
 ```
 bash/Git Bash:
 ```bash
@@ -460,7 +460,7 @@ az functionapp config appsettings set \
   --resource-group <server>-rg \
   --name <server>-func \
   --settings \
-    DRIVE_WRITEBACK_TOKEN_PROXY_ENABLED=false \
+    "DRIVE_WRITEBACK_TOKEN_PROXY_ENABLED=<true|false>" \
     DRIVE_WRITEBACK_PUBLIC_BASE_URL=https://<subdomain>.example.com \
     DRIVE_WRITEBACK_CONNECTOR_CLIENT_ID=<connector-app-id> \
     "DRIVE_WRITEBACK_REFRESH_SCOPE=https://<subdomain>.example.com/runtime/webhooks/mcp/access_as_user offline_access"

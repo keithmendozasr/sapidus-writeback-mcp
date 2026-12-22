@@ -46,9 +46,6 @@ Boundary-7a auth code (below) looks shareable because it's fully parameterized, 
 
 Tag every Azure resource `project: sapidus-writeback-mcp`.
 
-## Document maintenance
+## PRD lifecycle
 
-- Keep the documentation in sync with changes made as necessary. At minimum, this means both this root `CLAUDE.md` and every per-server `CLAUDE.md` — update each as its own scope changes, not just at milestone boundaries.
-- Each server folder carries its own `CLAUDE.md` for build/test commands and runtime specifics scoped to that server. Root `CLAUDE.md` stays a cross-server rules doc plus a one-line-per-server pointer in `## Servers` — don't let per-server implementation detail accumulate back into this file.
-- Every server gets its own release-please PR, never a shared repo-wide one — see `REPO-CONVENTIONS.md` §8 for the registration steps required when adding a new server folder, and that server's own `CLAUDE.md` for its specific versioning details.
-- A PRD moves from `docs/active/` to `docs/archive/` (and its `Status` field only says `Completed`) once its work is actually released — merged **and** deployed to production — not merely code-complete or merged to `main`. While work is implemented but not yet deployed, keep the doc in `docs/active/` with a status that says so (e.g., `Implemented — pending deployment`).
+A PRD moves from `docs/active/` to `docs/archive/`, with `Status: Completed`, only once its work is merged **and** deployed to production. Until then it stays in `docs/active/` with a status that says so (e.g., `Implemented — pending deployment`).

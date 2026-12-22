@@ -47,4 +47,26 @@ public class OAuthMetadataBuilderTests
             Assert.That(Strings(json, "scopes_supported"), Is.EqualTo(new[] { Scope, "offline_access" }));
         });
     }
+
+    [TestCase("")]
+    [TestCase("/runtime/webhooks/mcp")]
+    public void BuildProtectedResource_appends_the_path_suffix_and_names_this_host_as_authorization_server(string pathSuffix)
+    {
+        var json = ToJson(new OAuthMetadataBuilder(Issuer, "tenant-id", [Scope]).BuildProtectedResource(pathSuffix));
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(json.GetProperty("resource").GetString(), Is.EqualTo(Issuer + pathSuffix));
+            Assert.That(Strings(json, "authorization_servers"), Is.EqualTo(new[] { Issuer }));
+            Assert.That(Strings(json, "scopes_supported"), Is.EqualTo(new[] { Scope }));
+        });
+    }
+
+    [Test]
+    public void BuildProtectedResource_omits_scopes_supported_when_no_scope_is_known()
+    {
+        var json = ToJson(new OAuthMetadataBuilder(Issuer, "tenant-id", []).BuildProtectedResource(""));
+
+        Assert.That(json.TryGetProperty("scopes_supported", out _), Is.False);
+    }
 }

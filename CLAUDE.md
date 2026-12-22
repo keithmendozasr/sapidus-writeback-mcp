@@ -43,7 +43,7 @@ release-please assigns a squash-merged PR to **every** server folder it touches,
 ## Two independent auth boundaries — don't conflate them
 
 - **7a — MCP server → Microsoft Graph.** Each server's own single-tenant Entra app and OAuth 2.0 Authorization Code + PKCE flow, with only the delegated scopes that server needs.
-- **7b — MCP client → MCP server.** Who may call the server's tools at all. Both servers use OAuth through Azure Easy Auth and a separate Entra Connector app; this is platform configuration, not application code (see each server's `DEPLOYMENT.md`).
+- **7b — MCP client → MCP server.** Who may call the server's tools at all. Both servers use OAuth through Azure Easy Auth and a separate Entra Connector app; this is platform configuration, not application code (see each server's `DEPLOYMENT.md`). The exception is `drive-writeback`'s OAuth token proxy, whose discovery and token paths are deliberately excluded from Easy Auth.
 
 ## Secrets handling
 

@@ -52,7 +52,7 @@ See [`outlook-writeback/DEPLOYMENT.md`](outlook-writeback/DEPLOYMENT.md) and [`d
 Two things worth knowing before you start:
 
 - Function App, storage account, and Key Vault names are **globally unique** across Azure. Pick your own suffix; the convention defaults in the docs will often be taken.
-- There's a known Claude-side bug affecting OAuth token refresh for connectors backed by an external IdP ([anthropics/claude-ai-mcp#228](https://github.com/anthropics/claude-ai-mcp/issues/228)). Entra ID is the cited case. In practice the connector reports "Connected" but forwards an expired token, and you reconnect manually. DEPLOYMENT.md covers the mitigation.
+- There's a known Claude-side bug affecting OAuth token refresh for connectors backed by an external IdP ([anthropics/claude-ai-mcp#228](https://github.com/anthropics/claude-ai-mcp/issues/228)). Entra ID is the cited case. In practice the connector reports "Connected" but forwards an expired token, and you reconnect manually. `drive-writeback` includes an optional token proxy that works around it (see "OAuth token proxy and discovery documents" in its DEPLOYMENT.md); `outlook-writeback`'s DEPLOYMENT.md covers the manual mitigation.
 
 ## Agent-agnostic by design
 

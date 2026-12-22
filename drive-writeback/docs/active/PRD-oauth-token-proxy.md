@@ -1,7 +1,7 @@
 # PRD: OAuth Token Proxy for the Claude-Side Refresh Gap (#228)
 
 **Owner:** Keith Mendoza
-**Status:** Accepted (2026-12-22) — implementation not started; only Q4 (§6) remains open, and only the production cutover can answer it
+**Status:** Implemented — pending deployment; only Q4 (§6) remains open, and only the production cutover can answer it
 **Target platform:** Azure
 **Language:** C#
 **Target clients:** claude.ai, Claude Desktop, Claude Cowork

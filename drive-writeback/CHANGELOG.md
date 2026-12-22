@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.3.0](https://github.com/keithmendozasr/sapidus-writeback-mcp/compare/drive-writeback-0.2.1...drive-writeback-0.3.0) (2026-12-22)
+
+
+### Features
+
+* **drive-writeback:** add OAuth token proxy for scope-less refreshes ([#34](https://github.com/keithmendozasr/sapidus-writeback-mcp/issues/34)) ([d78f355](https://github.com/keithmendozasr/sapidus-writeback-mcp/commit/d78f3553d4271805da100663ce2051b105b52ab2))
+
 ## [0.2.1](https://github.com/keithmendozasr/sapidus-writeback-mcp/compare/drive-writeback-0.2.0...drive-writeback-0.2.1) (2026-12-22)
 
 

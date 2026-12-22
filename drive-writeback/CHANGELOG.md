@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.2.1](https://github.com/keithmendozasr/sapidus-writeback-mcp/compare/drive-writeback-0.2.0...drive-writeback-0.2.1) (2026-12-22)
+
+
+### Bug Fixes
+
+* **drive-writeback:** return get_item's not_modified_since rejection as tool text ([#28](https://github.com/keithmendozasr/sapidus-writeback-mcp/issues/28)) ([d68ca3a](https://github.com/keithmendozasr/sapidus-writeback-mcp/commit/d68ca3affa15c223ef24f37a76f3dab33c69d257))
+* **drive-writeback:** send Information logs to Application Insights ([#33](https://github.com/keithmendozasr/sapidus-writeback-mcp/issues/33)) ([621f0f4](https://github.com/keithmendozasr/sapidus-writeback-mcp/commit/621f0f4766fff5588f7351e46e945b29c2b8efc2))
+
 ## [0.2.0](https://github.com/keithmendozasr/sapidus-writeback-mcp/compare/drive-writeback-0.1.0...drive-writeback-0.2.0) (2026-09-05)
 
 

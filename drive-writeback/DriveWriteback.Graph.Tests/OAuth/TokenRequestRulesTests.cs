@@ -50,4 +50,54 @@ public class TokenRequestRulesTests
             Assert.That(forward?.Fields, Has.Count.EqualTo(3));
         });
     }
+
+    [Test]
+    public void Evaluate_leaves_a_present_scope_alone()
+    {
+        var decision = Evaluate(Scope, null, ("grant_type", "refresh_token"), ("client_id", ClientId), ("scope", "client/access_as_user"));
+
+        var forward = decision as TokenRequestDecision.Forward;
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(forward?.Rewritten, Is.False);
+            Assert.That(forward?.Fields["scope"], Is.EqualTo("client/access_as_user"));
+        });
+    }
+
+    [Test]
+    public void Evaluate_leaves_an_authorization_code_request_alone_and_keeps_its_resource()
+    {
+        var decision = Evaluate(Scope, null, ("grant_type", "authorization_code"), ("client_id", ClientId), ("resource", "https://r"));
+
+        var forward = decision as TokenRequestDecision.Forward;
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(forward?.Rewritten, Is.False);
+            Assert.That(forward?.Fields.Keys, Is.EquivalentTo(new[] { "grant_type", "client_id", "resource" }));
+        });
+    }
+
+    [Test]
+    public void Evaluate_forwards_a_scopeless_refresh_unchanged_when_there_is_no_scope_to_inject()
+    {
+        var decision = Evaluate(null, null, ("grant_type", "refresh_token"), ("client_id", ClientId));
+
+        var forward = decision as TokenRequestDecision.Forward;
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(forward?.Rewritten, Is.False);
+            Assert.That(forward?.Fields.ContainsKey("scope"), Is.False);
+        });
+    }
+
+    [Test]
+    public void Evaluate_accepts_a_client_id_presented_only_in_the_basic_header()
+    {
+        var decision = Evaluate(Scope, ClientId, ("grant_type", "refresh_token"));
+
+        Assert.That(decision, Is.InstanceOf<TokenRequestDecision.Forward>());
+    }
 }

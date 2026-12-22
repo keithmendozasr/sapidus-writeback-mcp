@@ -100,4 +100,58 @@ public class TokenRequestRulesTests
 
         Assert.That(decision, Is.InstanceOf<TokenRequestDecision.Forward>());
     }
+
+    [Test]
+    public void Evaluate_refuses_any_other_grant(
+        [Values("password", "client_credentials", "urn:ietf:params:oauth:grant-type:device_code", "Refresh_Token", "", null)] string? grantType,
+        [Values(Scope, null)] string? scopeToInject)
+    {
+        (string, string)[] parameters = grantType is null
+            ? [("client_id", ClientId)]
+            : [("client_id", ClientId), ("grant_type", grantType)];
+
+        var refusal = Evaluate(scopeToInject, null, parameters) as TokenRequestDecision.Refuse;
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(refusal?.StatusCode, Is.EqualTo(400));
+            Assert.That(refusal?.Error, Is.EqualTo("unsupported_grant_type"));
+        });
+    }
+
+    [Test]
+    [Sequential]
+    public void Evaluate_refuses_a_missing_wrong_or_conflicting_client_id(
+        [Values(null, "other", null, ClientId, "other", "")] string? bodyClientId,
+        [Values(null, null, "other", "other", ClientId, ClientId)] string? basicClientId,
+        [Values(Scope, null, Scope, null, Scope, null)] string? scopeToInject)
+    {
+        (string, string)[] parameters = bodyClientId is null
+            ? [("grant_type", "refresh_token")]
+            : [("grant_type", "refresh_token"), ("client_id", bodyClientId)];
+
+        var refusal = Evaluate(scopeToInject, basicClientId, parameters) as TokenRequestDecision.Refuse;
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(refusal?.StatusCode, Is.EqualTo(401));
+            Assert.That(refusal?.Error, Is.EqualTo("invalid_client"));
+        });
+    }
+
+    [Test]
+    public void Evaluate_refuses_a_repeated_parameter_even_when_its_case_differs(
+        [Values("client_id", "Client_Id")] string repeatedName,
+        [Values(Scope, null)] string? scopeToInject)
+    {
+        var decision = Evaluate(scopeToInject, null, ("grant_type", "refresh_token"), ("client_id", ClientId), (repeatedName, "other"));
+
+        var refusal = decision as TokenRequestDecision.Refuse;
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(refusal?.StatusCode, Is.EqualTo(400));
+            Assert.That(refusal?.Error, Is.EqualTo("invalid_request"));
+        });
+    }
 }

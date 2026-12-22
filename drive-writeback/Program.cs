@@ -10,6 +10,7 @@ using DriveWriteback.Graph;
 using DriveWriteback.Graph.Auth;
 using DriveWriteback.Graph.Confirmation;
 using DriveWriteback.Graph.Writes;
+using DriveWriteback.OAuth;
 using Sapidus.Writeback.Shared.Confirmation;
 
 var builder = FunctionsApplication.CreateBuilder(args);
@@ -70,5 +71,8 @@ builder.Services.AddSingleton(sp => new DriveItemDeletionService(
     sp.GetRequiredService<DriveGraphClient>(),
     sp.GetRequiredService<DriveWriteService>(),
     sp.GetRequiredService<ConfirmationTokenService>()));
+
+builder.Services.AddSingleton(OAuthProxyOptions.Load(tenantId, Environment.GetEnvironmentVariable));
+builder.Services.AddSingleton(new EntraTokenForwarder(EntraTokenForwarder.CreateHttpClient(), tenantId));
 
 builder.Build().Run();

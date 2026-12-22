@@ -44,4 +44,31 @@ public class OAuthProxyOptionsTests
             Assert.That(options.ResourceScopes, Is.EqualTo(new[] { "scope-a", "scope-b" }));
         });
     }
+
+    [TestCase("false")]
+    [TestCase("1")]
+    [TestCase("yes")]
+    [TestCase("")]
+    public void Load_treats_anything_but_true_as_disabled(string value)
+    {
+        Assert.That(Load(("DRIVE_WRITEBACK_TOKEN_PROXY_ENABLED", value)).InjectionEnabled, Is.False);
+    }
+
+    [Test]
+    public void Load_trims_a_trailing_slash_from_the_base_url()
+    {
+        Assert.That(
+            Load(("DRIVE_WRITEBACK_PUBLIC_BASE_URL", "https://drive.example.com/")).PublicBaseUrl,
+            Is.EqualTo("https://drive.example.com"));
+    }
+
+    [TestCase("")]
+    [TestCase("drive.example.com")]
+    [TestCase("http://drive.example.com")]
+    [TestCase("https://drive.example.com/path")]
+    [TestCase("https://drive.example.com/?q=1")]
+    public void Load_treats_an_unusable_base_url_as_missing(string value)
+    {
+        Assert.That(Load(("DRIVE_WRITEBACK_PUBLIC_BASE_URL", value)).PublicBaseUrl, Is.Null);
+    }
 }

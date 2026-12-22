@@ -11,6 +11,8 @@ internal sealed class RecordingLogger<T> : ILogger<T>
 {
     public List<string> Messages { get; } = [];
 
+    public List<LogLevel> Levels { get; } = [];
+
     public IDisposable? BeginScope<TState>(TState state) where TState : notnull => null;
 
     public bool IsEnabled(LogLevel logLevel) => true;
@@ -20,6 +22,9 @@ internal sealed class RecordingLogger<T> : ILogger<T>
         EventId eventId,
         TState state,
         Exception? exception,
-        Func<TState, Exception?, string> formatter) =>
+        Func<TState, Exception?, string> formatter)
+    {
         Messages.Add(formatter(state, exception));
+        Levels.Add(logLevel);
+    }
 }

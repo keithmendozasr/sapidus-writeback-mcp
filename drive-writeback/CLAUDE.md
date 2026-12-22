@@ -29,9 +29,11 @@ Run from the repo root:
 - **Address by item id, not path, for anything created in the same call chain.** Graph's path lookup can lag behind a create, and a `/children` POST against an unresolved path silently lands at the drive root instead of failing.
 - `GetItemByIdAsync`/`GetItemByPathAsync` throw on a 404. Use the `TryGet...` variants for existence checks.
 - **`get_item` requires `not_modified_since`; internal callers don't pass it.** Don't reintroduce "call `get_item` right before writing" wording in `host.json` or the tool descriptions — it teaches models to compare the file against itself. See `docs/archive/PRD-etag-enforcement.md`.
-- **Return actionable tool errors as result text, not exceptions.** The MCP extension masks any unhandled tool exception as a generic error, and the worker extension (1.4.0) has no error-result type. `get_item`'s rejection does this since #28, which is merged but not yet released.
+- **Return actionable tool errors as result text, not exceptions.** The MCP extension masks any unhandled tool exception as a generic error, and the worker extension (1.4.0) has no error-result type. `get_item`'s rejection does this.
 - **`delete_item` is two-step and confirmation-gated**, and takes a `confirmation_token` that PRD §4.4's signature doesn't list. `expected_name` and the `recursive` guard must be re-checked against a fresh read at confirm time, never trusted from the preview.
 - **Dry-run belongs in `DriveWriteService`**, defaults to `true`, and every write must route through it. `DriveGraphClient` stays unaware of it.
 - `create_file` enforces `conflict_behavior` client-side because the Graph SDK has no typed support for it on content PUT.
 - `UploadTextContentAsync` is a leftover used only by the original E2E tests. Move them to `CreateFileAsync` and delete it only when the E2E tier can be run live to confirm the swap.
+- **The OAuth token proxy (`OAuth/`, `Functions/OAuth*.cs`) is anonymous.** Easy Auth's `excludedPaths` lists exactly its four paths; never add `/runtime/webhooks/mcp`. `/oauth/token` must refuse everything except the Connector app's own code exchanges and refreshes, whatever the kill switch says, and must never log form values. See `DEPLOYMENT.md`'s "OAuth token proxy and discovery documents" section.
+- `TokenRequestRules` and `OAuthMetadataBuilder` hold no server identity, so they can move to `shared/` when a second server adopts the proxy. Keep setting names and HTTP types out of them.
 - No Native AOT (PRD §10).

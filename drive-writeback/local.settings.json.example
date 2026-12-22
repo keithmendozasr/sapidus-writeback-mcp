@@ -8,6 +8,10 @@
     "DRIVE_WRITEBACK_KEY_VAULT_URI": "<Azure function's Keyvault URL>",
     "DRIVE_WRITEBACK_DRY_RUN": "true",
     "DRIVE_WRITEBACK_MAX_CONTENT_BYTES": "1048576",
-    "DRIVE_WRITEBACK_CONFIRMATION_SIGNING_KEY": "<base64-encoded signing key for delete_item's confirmation tokens>"
+    "DRIVE_WRITEBACK_CONFIRMATION_SIGNING_KEY": "<base64-encoded signing key for delete_item's confirmation tokens>",
+    "DRIVE_WRITEBACK_TOKEN_PROXY_ENABLED": "false",
+    "DRIVE_WRITEBACK_REFRESH_SCOPE": "<public base URL>/runtime/webhooks/mcp/access_as_user offline_access",
+    "DRIVE_WRITEBACK_PUBLIC_BASE_URL": "<https origin clients connect to>",
+    "DRIVE_WRITEBACK_CONNECTOR_CLIENT_ID": "<Connector app registration client>"
   }
 }

@@ -53,4 +53,36 @@ public class EntraTokenForwarderTests
 
         Assert.That(handler.LastRequest!.Headers.Authorization!.ToString(), Is.EqualTo("Basic abc"));
     }
+
+    [Test]
+    public async Task ForwardAsync_returns_status_body_and_only_the_relayed_headers()
+    {
+        var handler = new StubHttpMessageHandler(_ =>
+        {
+            var response = new HttpResponseMessage(HttpStatusCode.TooManyRequests)
+            {
+                Content = new StringContent("""{"error":"temporarily_unavailable"}""", Encoding.UTF8, "application/json"),
+            };
+
+            response.Headers.TryAddWithoutValidation("Cache-Control", "no-store, no-cache");
+            response.Headers.TryAddWithoutValidation("Pragma", "no-cache");
+            response.Headers.TryAddWithoutValidation("Retry-After", "7");
+            response.Headers.TryAddWithoutValidation("WWW-Authenticate", "Basic");
+            response.Headers.TryAddWithoutValidation("Set-Cookie", "fpc=x");
+
+            return Task.FromResult(response);
+        });
+
+        var response = await CreateForwarder(handler).ForwardAsync(Fields, basicCredentials: null);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(response!.StatusCode, Is.EqualTo(429));
+            Assert.That(response.Body, Is.EqualTo("""{"error":"temporarily_unavailable"}"""));
+            Assert.That(
+                response.Headers.Keys,
+                Is.EquivalentTo(new[] { "Content-Type", "Cache-Control", "Pragma", "Retry-After", "WWW-Authenticate" }));
+            Assert.That(response.Headers["Cache-Control"], Does.Contain("no-store"));
+        });
+    }
 }

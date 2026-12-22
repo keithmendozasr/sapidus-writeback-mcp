@@ -513,11 +513,33 @@ az functionapp config appsettings set \
 
 Configuration only, no redeploy:
 
-1. Repeat step 3's commands with only `/oauth/token`. Easy Auth then serves its own discovery document again, naming Entra.
+1. Exclude only `/oauth/token`. Easy Auth then serves its own discovery document again, naming Entra. These commands start from the live configuration, so they work in a new shell and keep any other Easy Auth change made since the cutover:
+
+   PowerShell:
+   ```powershell
+   $authUrl = "https://management.azure.com/subscriptions/<sub-id>/resourceGroups/<server>-rg/providers/Microsoft.Web/sites/<server>-func/config/authsettingsV2?api-version=2022-03-01"
+   $paths = @("/oauth/token")
+   $auth = az rest --method GET --url $authUrl --output json | Out-String | ConvertFrom-Json
+   $auth.properties.globalValidation | Add-Member -NotePropertyName excludedPaths -NotePropertyValue $paths -Force
+   $bodyFile = New-TemporaryFile
+   @{ properties = $auth.properties } | ConvertTo-Json -Depth 20 | Set-Content $bodyFile -Encoding utf8NoBOM
+   az rest --method PUT --url $authUrl --body "@$bodyFile"
+   az functionapp restart --resource-group <server>-rg --name <server>-func
+   ```
+   bash/Git Bash:
+   ```bash
+   auth_url="https://management.azure.com/subscriptions/<sub-id>/resourceGroups/<server>-rg/providers/Microsoft.Web/sites/<server>-func/config/authsettingsV2?api-version=2022-03-01"
+   paths='["/oauth/token"]'
+   body_file=$(mktemp)
+   az rest --method GET --url "$auth_url" --output json \
+     | jq --argjson paths "$paths" '{properties: (.properties | .globalValidation.excludedPaths = $paths)}' > "$body_file"
+   az rest --method PUT --url "$auth_url" --body "@$body_file"
+   az functionapp restart --resource-group <server>-rg --name <server>-func
+   ```
 2. Set `DRIVE_WRITEBACK_TOKEN_PROXY_ENABLED=false`.
 3. Disconnect and reconnect the connector.
 
-Leave `/oauth/token` excluded until every client has reconnected. Clients that connected during the cutover still have it stored, and Easy Auth would answer their token requests with `401`. After that, `authsettings-before.json` can be restored in full.
+Leave `/oauth/token` excluded until every client has reconnected. Clients that connected during the cutover still have it stored, and Easy Auth would answer their token requests with `401`. After that, repeat step 1 with an empty list (`$paths = @()` or `paths='[]'`).
 
 #### Checking refreshes
 

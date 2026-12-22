@@ -103,7 +103,7 @@ The spike (§11) answered Q1, Q3 and Q5 and gave a strong inference for Q2. Q4 i
 ## 8. Rollout and Rollback
 
 **Cutover:**
-1. Capture the current `authsettingsV2` (expected: `requireAuthentication: true`, `Return401`, no `excludedPaths`) and the live PRM response, so rollback is an exact restore rather than a reconstruction.
+1. Capture the current `authsettingsV2` (expected: `requireAuthentication: true`, `Return401`, no `excludedPaths`) and the live PRM response, as a record of the original state. Rollback edits the live configuration instead of restoring this copy, so it keeps any Easy Auth change made since.
 2. Set the R4 settings with the kill switch off, then release. Discovery still points at Entra, so nothing changes for clients.
 3. Add `/oauth/token` to `excludedPaths` and check R10's refusals and R5's log line against production.
 4. Turn the kill switch on.

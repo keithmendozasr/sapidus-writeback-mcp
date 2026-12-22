@@ -1,7 +1,7 @@
 # PRD: Recurring Events in `create_event` and `update_event`
 
 **Owner:** Keith Mendoza
-**Status:** Implemented — pending deployment
+**Status:** Completed
 **Target platform:** Azure
 **Language:** C#
 **Target clients:** Claude Desktop, Claude Cowork, Claude Code CLI

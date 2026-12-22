@@ -456,12 +456,10 @@ public sealed class DriveGraphClient(GraphServiceClient client)
     /// rather than via Graph's @microsoft.graph.conflictBehavior query parameter on the
     /// simple-upload PUT endpoint. See
     /// DriveGraphClientE2ETests.ContentPut_conflictBehavior_query_parameter_is_an_open_question:
-    /// the SDK exposes no typed support for that parameter, and whether Graph honors it as a
-    /// raw query string is an unrun probe, not a confirmed fact - this implementation doesn't
-    /// depend on the answer either way. The client-side "fail"/"rename" pre-check is
+    /// the SDK exposes no typed support for that parameter, but Graph does honor it as a raw
+    /// query string (confirmed live, PRD §11). The client-side "fail"/"rename" pre-check is
     /// TOCTOU-racy (a concurrent writer between the check and the PUT could still be
-    /// silently overwritten); tighten to a server-enforced conflictBehavior if that probe
-    /// later confirms Graph honors it.
+    /// silently overwritten); a server-enforced conflictBehavior would close that gap.
     /// </summary>
     public async Task<DriveItem?> CreateFileAsync(
         string path,

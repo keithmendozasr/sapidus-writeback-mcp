@@ -16,8 +16,7 @@ namespace DriveWriteback.Graph.Tests.Writes;
 /// call.
 ///
 /// All tests in this fixture have now been run against a live tenant and pass - see
-/// docs/archive/PRD-drive-write.md §11 and ../CLAUDE.md's Status section for the findings
-/// these runs resolved.
+/// docs/archive/PRD-drive-write.md §11 for the findings these runs resolved.
 /// </summary>
 [TestFixture]
 [Category("E2E")]

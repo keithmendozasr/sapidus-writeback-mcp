@@ -33,11 +33,11 @@ public sealed partial class OAuthTokenFunction(
             return OAuthError(503, "temporarily_unavailable");
         }
 
-        var parameters = await ReadFormAsync(request);
+        var (parameters, unreadableReason) = await ReadFormAsync(request);
 
         if (parameters is null)
         {
-            return Refuse(new TokenRequestDecision.Refuse(400, "invalid_request", "unreadable-body"), grantType: null);
+            return Refuse(new TokenRequestDecision.Refuse(400, "invalid_request", unreadableReason!), grantType: null);
         }
 
         var grantType = parameters.FirstOrDefault(p => p.Key.Equals("grant_type", StringComparison.OrdinalIgnoreCase)).Value;
@@ -136,14 +136,14 @@ public sealed partial class OAuthTokenFunction(
         return OAuthError(refusal.StatusCode, refusal.Error);
     }
 
-    private static async Task<List<KeyValuePair<string, string>>?> ReadFormAsync(HttpRequest request)
+    private static async Task<(List<KeyValuePair<string, string>>? Parameters, string? UnreadableReason)> ReadFormAsync(HttpRequest request)
     {
         var isForm = MediaTypeHeaderValue.TryParse(request.ContentType, out var contentType)
             && string.Equals(contentType.MediaType, "application/x-www-form-urlencoded", StringComparison.OrdinalIgnoreCase);
 
         if (!isForm)
         {
-            return null;
+            return (null, "wrong-content-type");
         }
 
         var buffer = new byte[MaxBodyBytes + 1];
@@ -151,20 +151,22 @@ public sealed partial class OAuthTokenFunction(
 
         if (length > MaxBodyBytes)
         {
-            return null;
+            return (null, "body-too-large");
         }
 
         try
         {
             using var reader = new FormReader(Encoding.UTF8.GetString(buffer, 0, length));
 
-            return reader.ReadForm()
+            var parameters = reader.ReadForm()
                 .SelectMany(field => field.Value.Select(value => KeyValuePair.Create(field.Key, value ?? "")))
                 .ToList();
+
+            return (parameters, null);
         }
         catch (InvalidDataException)
         {
-            return null;
+            return (null, "malformed-form");
         }
     }
 

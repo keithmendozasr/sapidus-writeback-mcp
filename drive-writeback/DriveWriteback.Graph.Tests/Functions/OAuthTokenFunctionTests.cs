@@ -207,6 +207,26 @@ public class OAuthTokenFunctionTests
         Assert.That(result.StatusCode, Is.EqualTo(expectedStatus));
     }
 
+    private static readonly TestCaseData<string, string, string>[] UnreadableBodyCases =
+    [
+        new(RefreshBody, "application/json", "wrong-content-type"),
+        new(new string('x', 64 * 1024 + 1), FormContentType, "body-too-large"),
+        new(string.Join('&', Enumerable.Range(0, 1025).Select(i => $"k{i}=v")), FormContentType, "malformed-form"),
+    ];
+
+    [TestCaseSource(nameof(UnreadableBodyCases))]
+    public async Task RunAsync_logs_why_a_body_was_unreadable(string body, string contentType, string expectedReason)
+    {
+        var (result, _) = await PostAsync(body, contentType: contentType);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That((result.StatusCode, result.Content), Is.EqualTo((400, """{"error":"invalid_request"}""")));
+            Assert.That(_logger.Messages.Single(), Does.Contain($"outcome=refused reason={expectedReason} "));
+            Assert.That(_entra.LastRequest, Is.Null);
+        });
+    }
+
     [Test]
     public async Task RunAsync_forwards_without_a_rewrite_when_the_switch_is_off()
     {

@@ -164,4 +164,45 @@ public class OAuthTokenFunctionTests
             Assert.That(_entra.LastRequest, Is.Null);
         });
     }
+
+    [Test]
+    public async Task RunAsync_refuses_disallowed_requests_without_calling_entra([Values] bool enabled)
+    {
+        var options = Options with { InjectionEnabled = enabled };
+
+        var (badGrant, _) = await PostAsync($"grant_type=password&client_id={ClientId}", options);
+        var (badClient, _) = await PostAsync("grant_type=refresh_token&client_id=other", options);
+        var (repeated, _) = await PostAsync(RefreshBody + "&refresh_token=second", options);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That((badGrant.StatusCode, badGrant.Content), Is.EqualTo((400, """{"error":"unsupported_grant_type"}""")));
+            Assert.That((badClient.StatusCode, badClient.Content), Is.EqualTo((401, """{"error":"invalid_client"}""")));
+            Assert.That((repeated.StatusCode, repeated.Content), Is.EqualTo((400, """{"error":"invalid_request"}""")));
+            Assert.That(_entra.LastRequest, Is.Null);
+        });
+    }
+
+    [TestCase("application/json")]
+    [TestCase("multipart/form-data; boundary=x")]
+    [TestCase("")]
+    public async Task RunAsync_refuses_a_body_that_is_not_form_encoded(string contentType)
+    {
+        var (result, _) = await PostAsync(RefreshBody, contentType: contentType);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That((result.StatusCode, result.Content), Is.EqualTo((400, """{"error":"invalid_request"}""")));
+            Assert.That(_entra.LastRequest, Is.Null);
+        });
+    }
+
+    [TestCase(64 * 1024, 200)]
+    [TestCase(64 * 1024 + 1, 400)]
+    public async Task RunAsync_accepts_a_body_up_to_64_KB(int length, int expectedStatus)
+    {
+        var (result, _) = await PostAsync((RefreshBody + "&padding=").PadRight(length, 'x'));
+
+        Assert.That(result.StatusCode, Is.EqualTo(expectedStatus));
+    }
 }

@@ -17,37 +17,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 The repo is one codebase for developer convenience only. It is deliberately **not** one deployed identity, one resource group, or one set of Graph scopes across capabilities — see `REPO-CONVENTIONS.md` for the full rules this implies.
 
-## Directory layout (target shape)
-
-```
-sapidus-writeback-mcp/
-├── REPO-CONVENTIONS.md          # cross-server rules, read this first
-├── shared/                       # capability-agnostic code only — see "What belongs in shared/" below
-│   ├── Sapidus.Writeback.Shared/
-│   └── Sapidus.Writeback.Shared.Tests/
-├── outlook-writeback/
-│   ├── CLAUDE.md                 # build/test commands, runtime specifics for this server
-│   ├── docs/
-│   │   ├── active/                # in-progress specs, not yet shipped
-│   │   └── archive/                # specs for shipped/superseded work
-│   ├── DEPLOYMENT.md
-│   ├── CHANGELOG.md
-│   ├── version.txt
-│   ├── OutlookWriteback.csproj    # the Functions app
-│   ├── OutlookWriteback.Graph/    # Graph client + auth machinery
-│   ├── OutlookWriteback.Graph.Tests/
-│   ├── OutlookWriteback.Bootstrap/ # one-time refresh-token bootstrap console app
-│   ├── Auth/                      # Key Vault-backed refresh token store
-│   ├── Program.cs
-│   ├── host.json
-│   ├── local.settings.json       # gitignored, local dev only
-│   ├── local.settings.json.example
-│   └── Functions/                # one class per MCP tool
-├── drive-writeback/               # same multi-project shape, already built and deployed
-└── <future-server>/              # same shape: C# Azure Functions project + CLAUDE.md + docs/
-```
-
-This diagram sketches the target shape, not every file — each server's own `CLAUDE.md` is the source of truth for its actual current structure (build/test commands there name every project).
+## Directory layout
 
 One folder per server. Each folder is meant to be a complete, independently deployable unit with its own design docs under `docs/`. Before adding a new server folder, follow the checklist in `REPO-CONVENTIONS.md` §8.
 

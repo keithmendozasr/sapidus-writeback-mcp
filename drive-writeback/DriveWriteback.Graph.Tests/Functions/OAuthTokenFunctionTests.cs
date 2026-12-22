@@ -2,6 +2,7 @@ using System.Net;
 using System.Text;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.Extensions.Logging;
 using DriveWriteback.Functions;
 using DriveWriteback.Graph.Tests.TestSupport;
 using DriveWriteback.OAuth;
@@ -249,7 +250,8 @@ public class OAuthTokenFunctionTests
         Assert.Multiple(() =>
         {
             Assert.That((result.StatusCode, result.Content), Is.EqualTo((503, """{"error":"temporarily_unavailable"}""")));
-            Assert.That(_logger.Messages.Single(), Does.Contain("outcome=upstream-unavailable"));
+            Assert.That(_logger.Messages.Single(), Does.Contain("outcome=upstream-unavailable reason=Timeout grant=refresh_token"));
+            Assert.That(_logger.Levels.Single(), Is.EqualTo(LogLevel.Warning));
         });
     }
 }

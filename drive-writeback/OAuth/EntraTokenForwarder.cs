@@ -4,6 +4,17 @@ namespace DriveWriteback.OAuth;
 
 public sealed record EntraTokenResponse(int StatusCode, string Body, IReadOnlyDictionary<string, string> Headers);
 
+public abstract record EntraTokenResult
+{
+    private EntraTokenResult()
+    {
+    }
+
+    public sealed record Responded(EntraTokenResponse Response) : EntraTokenResult;
+
+    public sealed record Unreachable(string Reason) : EntraTokenResult;
+}
+
 /// <summary>
 /// Relays one token request to Entra. Never retried: a second attempt could redeem a code or rotate
 /// a refresh token twice.
@@ -28,8 +39,7 @@ public sealed class EntraTokenForwarder(HttpClient httpClient, string tenantId)
             Timeout = TimeSpan.FromSeconds(15),
         };
 
-    /// <returns>Entra's response, or null when Entra timed out or couldn't be reached.</returns>
-    public async Task<EntraTokenResponse?> ForwardAsync(
+    public async Task<EntraTokenResult> ForwardAsync(
         IReadOnlyDictionary<string, string> fields,
         AuthenticationHeaderValue? basicCredentials)
     {
@@ -45,11 +55,16 @@ public sealed class EntraTokenForwarder(HttpClient httpClient, string tenantId)
             using var response = await httpClient.SendAsync(request);
             var body = await response.Content.ReadAsStringAsync();
 
-            return new EntraTokenResponse((int)response.StatusCode, body, CopyRelayedHeaders(response));
+            return new EntraTokenResult.Responded(
+                new EntraTokenResponse((int)response.StatusCode, body, CopyRelayedHeaders(response)));
         }
-        catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException)
+        catch (TaskCanceledException)
         {
-            return null;
+            return new EntraTokenResult.Unreachable("Timeout");
+        }
+        catch (HttpRequestException ex)
+        {
+            return new EntraTokenResult.Unreachable(ex.HttpRequestError.ToString());
         }
     }
 

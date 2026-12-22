@@ -87,22 +87,31 @@ public sealed partial class OAuthTokenFunction(
         List<KeyValuePair<string, string>> parameters,
         string? grantType)
     {
-        var response = await forwarder.ForwardAsync(decision.Fields, basicCredentials);
+        var result = await forwarder.ForwardAsync(decision.Fields, basicCredentials);
+
+        if (result is EntraTokenResult.Unreachable unreachable)
+        {
+            logger.LogWarning(
+                "oauth_token: outcome=upstream-unavailable reason={Reason} grant={Grant} scope-present={ScopePresent} resource-present={ResourcePresent} rewritten={Rewritten}",
+                unreachable.Reason,
+                LoggableGrant(grantType),
+                HasValue(parameters, "scope"),
+                HasValue(parameters, "resource"),
+                decision.Rewritten);
+
+            return OAuthError(503, "temporarily_unavailable");
+        }
+
+        var response = ((EntraTokenResult.Responded)result).Response;
 
         logger.LogInformation(
-            "oauth_token: outcome={Outcome} grant={Grant} scope-present={ScopePresent} resource-present={ResourcePresent} rewritten={Rewritten} status={Status} error={Error}",
-            response is null ? "upstream-unavailable" : "forwarded",
+            "oauth_token: outcome=forwarded grant={Grant} scope-present={ScopePresent} resource-present={ResourcePresent} rewritten={Rewritten} status={Status} error={Error}",
             LoggableGrant(grantType),
             HasValue(parameters, "scope"),
             HasValue(parameters, "resource"),
             decision.Rewritten,
-            response?.StatusCode,
-            response is null || response.StatusCode < 400 ? "none" : ExtractErrorCode(response.Body));
-
-        if (response is null)
-        {
-            return OAuthError(503, "temporarily_unavailable");
-        }
+            response.StatusCode,
+            response.StatusCode < 400 ? "none" : ExtractErrorCode(response.Body));
 
         foreach (var (name, value) in response.Headers)
         {

@@ -135,3 +135,29 @@ Per the MCP spec, an MCP server has no concept of which AI agent or model is cal
 - **Mentioning Claude in docs is fine and expected where it's purely descriptive** — e.g., stating that Claude Desktop/Cowork/Code CLI are a server's current target clients, or giving Claude-specific setup instructions (`claude mcp add ...`). That's documenting who happens to be using the server today, not a design constraint.
 - **The line to hold:** anything baked into the *architecture* — Entra app naming (see §5), auth flows, tool contracts, transport behavior — stays agent-agnostic. Anything that's just *describing current usage* — target clients, setup docs, examples — may reference Claude freely.
 - If a new capability or design choice would only work for Claude, that's a signal to reconsider the design, not to special-case it — the whole reason this is an MCP server instead of a Claude-specific plugin is so any conforming client can call it later.
+
+## 10. Keeping releases separate per server
+
+release-please decides which server a commit belongs to by the **files it changes**, not by its Conventional Commit scope. We squash-merge, so each PR becomes one commit, and splitting the work into several commits inside a PR doesn't help.
+
+**Example:** #24, `feat(outlook-writeback): …`, also edited `drive-writeback/CLAUDE.md`. That put an Outlook feature in drive-writeback's changelog and proposed 0.3.0 instead of 0.2.1.
+
+**Rule:** a releasable PR (`feat`, `fix`, `perf` or a breaking change) touches one server's folder only. Put related edits to another server in a separate PR, titled for what they change there (usually `docs:` or `chore:`).
+
+**Changes to `shared/`:** `shared/` isn't a release-please package, so a PR that touches only `shared/` releases and deploys nothing. Each server that needs the change picks it up at its own next release.
+
+**If a mixed PR has already merged**, fix it before merging the affected server's release PR:
+
+1. Check that the server the change really belongs to has already released it. The override below applies to every server the PR touched, so using it earlier would also hide the change from the correct changelog.
+2. Add this to the end of the merged PR's description:
+
+   ```
+   BEGIN_COMMIT_OVERRIDE
+   chore: <short description>
+   END_COMMIT_OVERRIDE
+   ```
+
+3. Re-run the latest `release-please` workflow run on `main`, or wait for the next push.
+4. Confirm the release PR's version and changelog are right, then merge it.
+
+**Don't** rewrite `main`, edit the release PR by hand (release-please overwrites it), or rely on `exclude-paths` to skip a file such as `CLAUDE.md` (it only matches folders).

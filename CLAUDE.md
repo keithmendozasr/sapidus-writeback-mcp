@@ -31,6 +31,15 @@ Only capability-agnostic code that touches neither Graph nor credentials, such a
 
 Boundary-7a auth code (below) looks shareable because it's fully parameterized, but is deliberately duplicated per server: sharing it would couple every server's Graph-auth failures together. Don't extract it (`REPO-CONVENTIONS.md` §4).
 
+## One server per releasable PR
+
+release-please assigns a squash-merged PR to **every** server folder it touches, whatever the title's scope says. One line in another server's `CLAUDE.md` is enough to give that server a wrong changelog entry and version bump.
+
+- A `feat`, `fix`, `perf` or breaking-change PR must touch only **one** server's folder (plus `shared/` or root files if needed).
+- Before opening or retitling a PR, run `git fetch origin main && git diff --name-only origin/main...HEAD | cut -d/ -f1 | sort -u`. If it lists more than one server and the title is a releasable type, stop and move the other server's changes to their own PR.
+- PRs that touch several servers are fine when nothing in them is releasable (`docs`, `chore`, `ci`, `test`, `refactor`).
+- Before merging a release PR, check that every changelog entry belongs to that server. If one doesn't, don't merge; follow `REPO-CONVENTIONS.md` §10.
+
 ## Two independent auth boundaries — don't conflate them
 
 - **7a — MCP server → Microsoft Graph.** Each server's own single-tenant Entra app and OAuth 2.0 Authorization Code + PKCE flow, with only the delegated scopes that server needs.

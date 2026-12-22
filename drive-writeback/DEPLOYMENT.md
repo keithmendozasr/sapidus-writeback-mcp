@@ -491,19 +491,31 @@ az functionapp config appsettings set \
 
    PowerShell:
    ```powershell
+   $auth = $null
    $auth = Get-Content "$cutoverDir/authsettings-before.json" -Raw | ConvertFrom-Json
    $paths = @("/oauth/token")
-   $auth.properties.globalValidation | Add-Member -NotePropertyName excludedPaths -NotePropertyValue $paths -Force
-   @{ properties = $auth.properties } | ConvertTo-Json -Depth 20 | Set-Content "$cutoverDir/authsettings-new.json" -Encoding utf8NoBOM
-   az rest --method PUT --url $authUrl --body "@$cutoverDir/authsettings-new.json"
-   az functionapp restart --resource-group <server>-rg --name <server>-func
+   if (-not $auth.properties.globalValidation)
+   {
+     Write-Warning "Could not read the Easy Auth configuration. Nothing was changed."
+   }
+   if ($auth.properties.globalValidation)
+   {
+     $auth.properties.globalValidation | Add-Member -NotePropertyName excludedPaths -NotePropertyValue $paths -Force
+     @{ properties = $auth.properties } | ConvertTo-Json -Depth 20 | Set-Content "$cutoverDir/authsettings-new.json" -Encoding utf8NoBOM
+     az rest --method PUT --url $authUrl --body "@$cutoverDir/authsettings-new.json"
+     az functionapp restart --resource-group <server>-rg --name <server>-func
+   }
    ```
    bash/Git Bash:
    ```bash
    paths='["/oauth/token"]'
-   jq --argjson paths "$paths" '{properties: (.properties | .globalValidation.excludedPaths = $paths)}' "$cutover_dir/authsettings-before.json" > "$cutover_dir/authsettings-new.json"
-   az rest --method PUT --url "$auth_url" --body "@$cutover_dir/authsettings-new.json"
-   az functionapp restart --resource-group <server>-rg --name <server>-func
+   if [ -n "$(jq '.properties.globalValidation // empty' "$cutover_dir/authsettings-before.json")" ]; then
+     jq --argjson paths "$paths" '{properties: (.properties | .globalValidation.excludedPaths = $paths)}' "$cutover_dir/authsettings-before.json" > "$cutover_dir/authsettings-new.json"
+     az rest --method PUT --url "$auth_url" --body "@$cutover_dir/authsettings-new.json"
+     az functionapp restart --resource-group <server>-rg --name <server>-func
+   else
+     echo "Could not read the Easy Auth configuration. Nothing was changed." >&2
+   fi
    ```
 4. Set `DRIVE_WRITEBACK_TOKEN_PROXY_ENABLED=true`.
 5. Repeat step 3's commands with all four paths. This is the step that moves clients to the proxy. Run the validation checks below.
@@ -519,22 +531,35 @@ Configuration only, no redeploy:
    ```powershell
    $authUrl = "https://management.azure.com/subscriptions/<sub-id>/resourceGroups/<server>-rg/providers/Microsoft.Web/sites/<server>-func/config/authsettingsV2?api-version=2022-03-01"
    $paths = @("/oauth/token")
-   $auth = az rest --method GET --url $authUrl --output json | Out-String | ConvertFrom-Json
-   $auth.properties.globalValidation | Add-Member -NotePropertyName excludedPaths -NotePropertyValue $paths -Force
    $bodyFile = New-TemporaryFile
-   @{ properties = $auth.properties } | ConvertTo-Json -Depth 20 | Set-Content $bodyFile -Encoding utf8NoBOM
-   az rest --method PUT --url $authUrl --body "@$bodyFile"
-   az functionapp restart --resource-group <server>-rg --name <server>-func
+   $auth = $null
+   $auth = az rest --method GET --url $authUrl --output json | Out-String | ConvertFrom-Json
+   if (-not $auth.properties.globalValidation)
+   {
+     Write-Warning "Could not read the Easy Auth configuration. Nothing was changed."
+   }
+   if ($auth.properties.globalValidation)
+   {
+     $auth.properties.globalValidation | Add-Member -NotePropertyName excludedPaths -NotePropertyValue $paths -Force
+     @{ properties = $auth.properties } | ConvertTo-Json -Depth 20 | Set-Content $bodyFile -Encoding utf8NoBOM
+     az rest --method PUT --url $authUrl --body "@$bodyFile"
+     az functionapp restart --resource-group <server>-rg --name <server>-func
+   }
    ```
    bash/Git Bash:
    ```bash
    auth_url="https://management.azure.com/subscriptions/<sub-id>/resourceGroups/<server>-rg/providers/Microsoft.Web/sites/<server>-func/config/authsettingsV2?api-version=2022-03-01"
    paths='["/oauth/token"]'
+   live_file=$(mktemp)
    body_file=$(mktemp)
-   az rest --method GET --url "$auth_url" --output json \
-     | jq --argjson paths "$paths" '{properties: (.properties | .globalValidation.excludedPaths = $paths)}' > "$body_file"
-   az rest --method PUT --url "$auth_url" --body "@$body_file"
-   az functionapp restart --resource-group <server>-rg --name <server>-func
+   az rest --method GET --url "$auth_url" --output json > "$live_file"
+   if [ -n "$(jq '.properties.globalValidation // empty' "$live_file")" ]; then
+     jq --argjson paths "$paths" '{properties: (.properties | .globalValidation.excludedPaths = $paths)}' "$live_file" > "$body_file"
+     az rest --method PUT --url "$auth_url" --body "@$body_file"
+     az functionapp restart --resource-group <server>-rg --name <server>-func
+   else
+     echo "Could not read the Easy Auth configuration. Nothing was changed." >&2
+   fi
    ```
 2. Set `DRIVE_WRITEBACK_TOKEN_PROXY_ENABLED=false`.
 3. Disconnect and reconnect the connector.

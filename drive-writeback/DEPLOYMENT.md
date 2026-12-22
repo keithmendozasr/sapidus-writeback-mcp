@@ -468,37 +468,41 @@ az functionapp config appsettings set \
 
 #### Cutover
 
-1. Save the current Easy Auth configuration and discovery document, so a rollback restores exactly what was there:
+1. Save the current Easy Auth configuration and discovery document, as a record of what was there. **Keep these files outside the repo**: they contain the real subscription ID, tenant ID and Connector client ID, and this repo is public. Run steps 1 to 5 in the same shell session, since later steps reuse these variables.
 
    PowerShell:
    ```powershell
    $authUrl = "https://management.azure.com/subscriptions/<sub-id>/resourceGroups/<server>-rg/providers/Microsoft.Web/sites/<server>-func/config/authsettingsV2?api-version=2022-03-01"
-   az rest --method GET --url $authUrl --output json | Set-Content authsettings-before.json -Encoding utf8NoBOM
-   curl.exe -s https://<subdomain>.example.com/.well-known/oauth-protected-resource/runtime/webhooks/mcp -o prm-before.json
+   $cutoverDir = "$HOME/drive-writeback-cutover"
+   New-Item -ItemType Directory -Force $cutoverDir | Out-Null
+   az rest --method GET --url $authUrl --output json | Set-Content "$cutoverDir/authsettings-before.json" -Encoding utf8NoBOM
+   curl.exe -s https://<subdomain>.example.com/.well-known/oauth-protected-resource/runtime/webhooks/mcp -o "$cutoverDir/prm-before.json"
    ```
    bash/Git Bash:
    ```bash
    auth_url="https://management.azure.com/subscriptions/<sub-id>/resourceGroups/<server>-rg/providers/Microsoft.Web/sites/<server>-func/config/authsettingsV2?api-version=2022-03-01"
-   az rest --method GET --url "$auth_url" --output json > authsettings-before.json
-   curl -s https://<subdomain>.example.com/.well-known/oauth-protected-resource/runtime/webhooks/mcp -o prm-before.json
+   cutover_dir="$HOME/drive-writeback-cutover"
+   mkdir -p "$cutover_dir"
+   az rest --method GET --url "$auth_url" --output json > "$cutover_dir/authsettings-before.json"
+   curl -s https://<subdomain>.example.com/.well-known/oauth-protected-resource/runtime/webhooks/mcp -o "$cutover_dir/prm-before.json"
    ```
 2. Set the four app settings with the kill switch at `false`, then release. Discovery still names Entra, so clients see no change.
 3. Exclude `/oauth/token` only, using the commands below. Check that a disallowed grant and a wrong client ID are refused, that each refusal logs an `oauth_token:` entry in Application Insights, and that `/runtime/webhooks/mcp` and `/oauth/token/x` still return `401`.
 
    PowerShell:
    ```powershell
-   $auth = Get-Content authsettings-before.json -Raw | ConvertFrom-Json
+   $auth = Get-Content "$cutoverDir/authsettings-before.json" -Raw | ConvertFrom-Json
    $paths = @("/oauth/token")
    $auth.properties.globalValidation | Add-Member -NotePropertyName excludedPaths -NotePropertyValue $paths -Force
-   @{ properties = $auth.properties } | ConvertTo-Json -Depth 20 | Set-Content authsettings-new.json -Encoding utf8NoBOM
-   az rest --method PUT --url $authUrl --body "@authsettings-new.json"
+   @{ properties = $auth.properties } | ConvertTo-Json -Depth 20 | Set-Content "$cutoverDir/authsettings-new.json" -Encoding utf8NoBOM
+   az rest --method PUT --url $authUrl --body "@$cutoverDir/authsettings-new.json"
    az functionapp restart --resource-group <server>-rg --name <server>-func
    ```
    bash/Git Bash:
    ```bash
    paths='["/oauth/token"]'
-   jq --argjson paths "$paths" '{properties: (.properties | .globalValidation.excludedPaths = $paths)}' authsettings-before.json > authsettings-new.json
-   az rest --method PUT --url "$auth_url" --body @authsettings-new.json
+   jq --argjson paths "$paths" '{properties: (.properties | .globalValidation.excludedPaths = $paths)}' "$cutover_dir/authsettings-before.json" > "$cutover_dir/authsettings-new.json"
+   az rest --method PUT --url "$auth_url" --body "@$cutover_dir/authsettings-new.json"
    az functionapp restart --resource-group <server>-rg --name <server>-func
    ```
 4. Set `DRIVE_WRITEBACK_TOKEN_PROXY_ENABLED=true`.

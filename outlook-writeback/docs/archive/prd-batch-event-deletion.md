@@ -1,7 +1,7 @@
 # PRD: Batch Calendar Event Deletion
 
 **Owner:** Keith Mendoza
-**Status:** Implemented — pending deployment
+**Status:** Completed
 **Target platform:** Azure
 **Language:** C#
 **Target clients:** Claude Desktop, Claude Cowork, Claude Code CLI

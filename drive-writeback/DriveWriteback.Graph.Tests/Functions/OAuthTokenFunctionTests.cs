@@ -205,4 +205,51 @@ public class OAuthTokenFunctionTests
 
         Assert.That(result.StatusCode, Is.EqualTo(expectedStatus));
     }
+
+    [Test]
+    public async Task RunAsync_forwards_without_a_rewrite_when_the_switch_is_off()
+    {
+        await PostAsync(RefreshBody, Options with { InjectionEnabled = false });
+
+        Assert.That(_forwardedForms.Single(), Is.EqualTo(RefreshBody));
+    }
+
+    [Test]
+    public async Task RunAsync_logs_an_error_and_forwards_without_a_rewrite_when_the_scope_is_missing()
+    {
+        await PostAsync(RefreshBody, Options with { RefreshScope = null });
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(_forwardedForms.Single(), Is.EqualTo(RefreshBody));
+            Assert.That(_logger.Messages, Has.Some.Contains("DRIVE_WRITEBACK_REFRESH_SCOPE is not set"));
+        });
+    }
+
+    [Test]
+    public async Task RunAsync_returns_503_without_calling_entra_when_the_connector_client_id_is_missing()
+    {
+        var (result, _) = await PostAsync(RefreshBody, Options with { ConnectorClientId = null });
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(result.StatusCode, Is.EqualTo(503));
+            Assert.That(_logger.Messages.Single(), Does.Contain("DRIVE_WRITEBACK_CONNECTOR_CLIENT_ID is not set"));
+            Assert.That(_entra.LastRequest, Is.Null);
+        });
+    }
+
+    [Test]
+    public async Task RunAsync_returns_503_when_entra_times_out()
+    {
+        _entra = new StubHttpMessageHandler(_ => throw new TaskCanceledException());
+
+        var (result, _) = await PostAsync(RefreshBody);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That((result.StatusCode, result.Content), Is.EqualTo((503, """{"error":"temporarily_unavailable"}""")));
+            Assert.That(_logger.Messages.Single(), Does.Contain("outcome=upstream-unavailable"));
+        });
+    }
 }

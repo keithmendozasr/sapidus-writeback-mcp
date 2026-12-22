@@ -27,7 +27,11 @@ jobs:
           manifest-file: .release-please-manifest.json
 
       - name: Debug release-please outputs
-        run: echo '${{ toJSON(steps.release.outputs) }}'
+        # Pass through env, never inline: outputs contain commit messages, and a quote in one breaks
+        # (or injects into) the script.
+        env:
+          RELEASE_OUTPUTS: ${{ toJSON(steps.release.outputs) }}
+        run: printf '%s\n' "$RELEASE_OUTPUTS"
 
   deploy-outlook-writeback:
     needs: release-please

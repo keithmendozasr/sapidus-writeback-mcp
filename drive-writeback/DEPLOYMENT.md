@@ -193,6 +193,8 @@ Opens a browser for a one-time sign-in against the "Drive Writeback MCP" Entra a
 
 ## Deploy
 
+**On a fresh deployment, apply Easy Auth before the first deploy** (see "Multi-client OAuth via Easy Auth + Entra ID" below). `host.json` turns off the MCP extension's own key check, so until Easy Auth is on, anyone can call the tools.
+
 **Automatic as of the CI/CD section below** — merging this server's release-please PR now deploys it to Azure via GitHub Actions. The command below remains for a manual/recovery deploy (e.g. redeploying the same version without a version bump):
 
 ```
@@ -443,7 +445,7 @@ The proxy reads these app settings at startup. A missing one never stops the app
 | `DRIVE_WRITEBACK_PUBLIC_BASE_URL` | The `https://` origin clients connect to, with no path | Discovery documents return `503` |
 | `DRIVE_WRITEBACK_CONNECTOR_CLIENT_ID` | `<connector-app-id>`, not the boundary-7a `DRIVE_WRITEBACK_CLIENT_ID` | `/oauth/token` returns `503` |
 
-On a fresh deployment, set all four (with the switch at `true`) and deploy the app before applying the `authsettingsV2` payload above. To add the proxy to a deployment that is already serving clients, follow the cutover below instead.
+On a fresh deployment, set all four (with the switch at `true`), apply the `authsettingsV2` payload above, and only then deploy the app. Deploying first would leave `/runtime/webhooks/mcp` open to anyone until Easy Auth is on. To add the proxy to a deployment that is already serving clients, follow the cutover below instead.
 
 PowerShell:
 ```powershell

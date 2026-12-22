@@ -291,8 +291,8 @@ public class DriveGraphClientE2ETests
     /// passed explicitly (rather than omitted) - if a real M365 OneDrive ever reported
     /// something else, the guard would wrongly reject every explicit-drive-id call against the
     /// signed-in user's own drive, not just SharePoint document libraries. No SharePoint site
-    /// is available in this tenant to exercise the rejection side directly (see CLAUDE.md's
-    /// Status section) - this is the positive-path half of that guard's live verification.
+    /// is available in this tenant to exercise the rejection side directly - this is the
+    /// positive-path half of that guard's live verification.
     /// </summary>
     [Test]
     public async Task GetItemByIdAsync_with_the_signed_in_user_s_own_drive_id_reports_an_allow_listed_driveType()

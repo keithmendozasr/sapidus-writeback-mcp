@@ -9,6 +9,9 @@
     }
   },
   "extensions": {
+    "http": {
+      "routePrefix": ""
+    },
     "mcp": {
       "serverName": "drive-writeback-mcp",
       "serverVersion": "0.2.1",

@@ -18,4 +18,36 @@ public class TokenRequestRulesTests
             basicClientId,
             ClientId,
             scopeToInject);
+
+    [Test]
+    public void Evaluate_injects_the_scope_when_a_refresh_has_none()
+    {
+        var decision = Evaluate(Scope, null, ("grant_type", "refresh_token"), ("client_id", ClientId), ("refresh_token", "rt"));
+
+        var forward = decision as TokenRequestDecision.Forward;
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(forward?.Rewritten, Is.True);
+            Assert.That(forward?.Fields["scope"], Is.EqualTo(Scope));
+            Assert.That(forward?.Fields["refresh_token"], Is.EqualTo("rt"));
+        });
+    }
+
+    [TestCase("scope", "")]
+    [TestCase("scope", "   ")]
+    [TestCase("Scope", "")]
+    public void Evaluate_replaces_a_blank_scope(string name, string value)
+    {
+        var decision = Evaluate(Scope, null, ("grant_type", "refresh_token"), ("client_id", ClientId), (name, value));
+
+        var forward = decision as TokenRequestDecision.Forward;
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(forward?.Rewritten, Is.True);
+            Assert.That(forward?.Fields.Single(f => f.Key == "scope").Value, Is.EqualTo(Scope));
+            Assert.That(forward?.Fields, Has.Count.EqualTo(3));
+        });
+    }
 }

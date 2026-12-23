@@ -101,6 +101,21 @@ public class TokenRequestRulesTests
         Assert.That(decision, Is.InstanceOf<TokenRequestDecision.Forward>());
     }
 
+    [TestCase("authorization_code")]
+    [TestCase("refresh_token")]
+    public void Evaluate_accepts_a_public_client_that_sends_no_secret(string grantType)
+    {
+        var decision = Evaluate(Scope, null, ("grant_type", grantType), ("client_id", ClientId));
+
+        var forward = decision as TokenRequestDecision.Forward;
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(forward, Is.Not.Null);
+            Assert.That(forward?.Fields.ContainsKey("client_secret"), Is.False);
+        });
+    }
+
     [Test]
     public void Evaluate_refuses_any_other_grant(
         [Values("password", "client_credentials", "urn:ietf:params:oauth:grant-type:device_code", "Refresh_Token", "", null)] string? grantType,

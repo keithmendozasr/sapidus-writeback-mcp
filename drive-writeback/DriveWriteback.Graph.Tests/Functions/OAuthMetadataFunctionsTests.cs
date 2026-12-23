@@ -34,6 +34,16 @@ public class OAuthMetadataFunctionsTests
     }
 
     [Test]
+    public void GetAuthorizationServer_advertises_only_the_client_secret_auth_methods()
+    {
+        var result = CreateFunctions(Options).GetAuthorizationServer(null!) as JsonResult;
+
+        Assert.That(
+            (result?.Value as AuthorizationServerMetadata)?.TokenEndpointAuthMethodsSupported,
+            Is.EqualTo(new[] { "client_secret_post", "client_secret_basic" }));
+    }
+
+    [Test]
     public void Protected_resource_documents_name_the_path_they_describe()
     {
         var functions = CreateFunctions(Options);

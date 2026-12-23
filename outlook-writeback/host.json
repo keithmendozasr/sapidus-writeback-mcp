@@ -9,6 +9,9 @@
     }
   },
   "extensions": {
+    "http": {
+      "routePrefix": ""
+    },
     "mcp": {
       "serverName": "outlook-writeback-mcp",
       "serverVersion": "0.3.0",

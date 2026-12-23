@@ -35,5 +35,5 @@ Run from the repo root:
 - `create_file` enforces `conflict_behavior` client-side because the Graph SDK has no typed support for it on content PUT.
 - `UploadTextContentAsync` is a leftover used only by the original E2E tests. Move them to `CreateFileAsync` and delete it only when the E2E tier can be run live to confirm the swap.
 - **The OAuth token proxy (`OAuth/`, `Functions/OAuth*.cs`) is anonymous.** Easy Auth's `excludedPaths` lists exactly its four paths; never add `/runtime/webhooks/mcp`. `/oauth/token` must refuse everything except the Connector app's own code exchanges and refreshes, whatever the kill switch says, and must never log form values. See `DEPLOYMENT.md`'s "OAuth token proxy and discovery documents" section.
-- `TokenRequestRules` and `OAuthMetadataBuilder` hold no server identity, so they can move to `shared/` when a second server adopts the proxy. Keep setting names and HTTP types out of them.
+- `TokenRequestRules` and `OAuthMetadataBuilder` live in `shared/` because `outlook-writeback` uses them too. Keep setting names and HTTP types out of them. This server's auth methods are passed in from `Functions/OAuthMetadataFunctions.cs`.
 - No Native AOT (PRD §10).

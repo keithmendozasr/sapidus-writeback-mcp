@@ -27,7 +27,7 @@ Tool schemas, auth flows, transport and protocol behavior must never assume Clau
 
 ## What belongs in `shared/`
 
-Only capability-agnostic code that touches neither Graph nor credentials, such as `ConfirmationTokenService`. **Never** put Graph secrets or tokens, one server's business logic, or anything needing another server's Key Vault access there.
+Only capability-agnostic code that touches neither Graph nor credentials, such as `ConfirmationTokenService` and the OAuth token proxy's request rules and metadata builder (`OAuth/`). **Never** put Graph secrets or tokens, one server's business logic, or anything needing another server's Key Vault access there.
 
 Boundary-7a auth code (below) looks shareable because it's fully parameterized, but is deliberately duplicated per server: sharing it would couple every server's Graph-auth failures together. Don't extract it (`REPO-CONVENTIONS.md` §4).
 

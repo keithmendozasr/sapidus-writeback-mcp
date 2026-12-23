@@ -150,6 +150,20 @@ public class OAuthTokenFunctionTests
         Assert.That(_entra.LastRequest!.Headers.Authorization, Is.Null);
     }
 
+    [TestCase("grant_type=authorization_code&code=auth-code&code_verifier=verifier")]
+    [TestCase("grant_type=refresh_token&refresh_token=rt")]
+    public async Task RunAsync_forwards_a_public_client_without_adding_a_credential(string body)
+    {
+        var (result, _) = await PostAsync($"{body}&client_id={ClientId}");
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(result.StatusCode, Is.EqualTo(200));
+            Assert.That(_forwardedForms.Single(), Does.StartWith(body).And.Not.Contain("client_secret"));
+            Assert.That(_entra.LastRequest!.Headers.Authorization, Is.Null);
+        });
+    }
+
     [TestCase("Basic")]
     [TestCase("Basic %%%")]
     [TestCase("Basic bm8tc2VwYXJhdG9y")]

@@ -238,6 +238,8 @@ Opens a browser for a one-time sign-in against the "Outlook Writeback MCP" Entra
 
 ## Deploy
 
+**On a fresh deployment, apply Easy Auth before the first deploy** (see "Multi-client OAuth via Easy Auth + Entra ID" below). `host.json` turns off the MCP extension's own key check, so until Easy Auth is on, anyone can call the tools.
+
 **Automatic as of the CI/CD section below** — merging this server's release-please PR now deploys it to Azure via GitHub Actions. The command below remains for a manual/recovery deploy (e.g. redeploying the same version without a version bump):
 
 ```

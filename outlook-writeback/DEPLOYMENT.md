@@ -318,6 +318,8 @@ This is the auth path to use. It replaces the superseded `x-functions-key` secti
 
 If you want to try this out before touching a working deployment, do it in a throwaway resource group (`<server>-spike-rg` / `<server>-spike-func`) kept isolated per `../REPO-CONVENTIONS.md`'s per-server invariant, and delete it afterwards. See `docs/archive/` for why Easy Auth was chosen over a hand-rolled OAuth 2.1 server, and for the coexistence finding that forces the Claude Code CLI migration below.
 
+**`<public-base-url>` below is the one `https://` origin clients connect to, with no path or trailing slash:** `https://<server>.example.com` if you have set up a custom domain, otherwise `https://<server>-func.azurewebsites.net`. The Entra app's `identifierUris`, `WEBSITE_AUTH_PRM_DEFAULT_WITH_SCOPES`, the token proxy's settings and every client's server URL must all use the same one. If they differ, sign-in can fail with `AADSTS9010010`, or a client can reject the discovery documents because they name a different server.
+
 Three steps below are easy to get wrong and fail in non-obvious ways — a config check that only shows up against a real client app, not against `curl`. They're called out inline where they occur.
 
 ### `host.json`: let Easy Auth be the sole gate
@@ -343,7 +345,7 @@ az ad app create --display-name "Outlook Writeback MCP Connector" --sign-in-audi
 Then, against the returned object ID (not the appId) — `az ad app update` doesn't cover all of these fields, so use direct Graph PATCH via `az rest --method PATCH` against `https://graph.microsoft.com/v1.0/applications/<object-id>` — **each of the PATCH calls below needs `--headers "Content-Type=application/json"` alongside `--body`**, or Graph rejects it with `BadRequest: Write requests (excluding DELETE) must contain the Content-Type header declaration` even though the body is valid JSON:
 
 1. Set `{"api": {"requestedAccessTokenVersion": 2}}` **before** setting `identifierUris` — Entra rejects a same-tenant HTTPS App ID URI with `InvalidUniqueTenantIdentifierAsPerAppPolicy` otherwise.
-2. Set `identifierUris` to your server's hostname, both with and without the `/runtime/webhooks/mcp` suffix (`https://<server>-func.azurewebsites.net` and `.../runtime/webhooks/mcp`) — the MCP extension resource-checks against the full route, not just the host, so both forms are needed to avoid `AADSTS9010010`. If you're also setting up a custom domain, read that section first and register the final hostname once rather than swapping it later.
+2. Set `identifierUris` to your server's hostname, both with and without the `/runtime/webhooks/mcp` suffix (`<public-base-url>` and `<public-base-url>/runtime/webhooks/mcp`) — the MCP extension resource-checks against the full route, not just the host, so both forms are needed to avoid `AADSTS9010010`. If you're also setting up a custom domain, read that section first and register the final hostname once rather than swapping it later.
 3. Add an "Expose an API" scope via `{"api": {"oauth2PermissionScopes": [{"type": "User", "value": "access_as_user", "isEnabled": true, "id": "<new-guid>", "adminConsentDisplayName": "...", "adminConsentDescription": "...", "userConsentDisplayName": "...", "userConsentDescription": "..."}]}}`.
 4. Register Claude Code CLI's loopback redirect URIs under `publicClient.redirectUris` (`http://localhost/callback`, `http://127.0.0.1/callback`, plus any fixed `--callback-port` used) with `"isFallbackPublicClient": true` — needed once the CLI migrates to this same OAuth flow (`AADSTS500113` otherwise).
 5. **Register Desktop/Cowork's redirect URI too — this is required, not optional.** It's tempting to assume Anthropic's client handles its own redirect and needs nothing registered; it doesn't, and real Claude Desktop fails with `AADSTS50011: The redirect URI 'https://claude.ai/api/mcp/auth_callback' ... does not match the redirect URIs configured for the application`. Add `https://claude.ai/api/mcp/auth_callback` under **`web.redirectUris`** (not `publicClient.redirectUris`) — Desktop/Cowork presents the Client Secret during token exchange, making it a confidential client, which Entra requires registering under the `web` platform rather than `publicClient`:
@@ -405,12 +407,12 @@ az rest --method PUT \
 ```
 **Leave `allowedAudiences` and `defaultAuthorizationPolicy.allowedApplications` out** — the payload above omits both deliberately. Adding them looks like it should tighten validation, but it doesn't fix the bare-`WWW-Authenticate` symptom described below (that's the app setting's job) and it adds nothing here. Explicitly disabling the other built-in identity providers, on the other hand, does matter: it stops the ARM API silently defaulting them into an unconfigured-but-enabled state.
 
-**Required app setting, and poorly documented upstream:** `WEBSITE_AUTH_PRM_DEFAULT_WITH_SCOPES` must be set to `https://<server>-func.azurewebsites.net/runtime/webhooks/mcp/access_as_user` (the app's own resource URI + its `access_as_user` scope). Without it, Easy Auth still enforces auth correctly but the PRM document omits its `scopes_supported` and the `401` response's `WWW-Authenticate` header comes back bare — no `scope`, no `resource_metadata` — which breaks RFC 9728 discovery for any client relying on that header rather than probing the PRM endpoint directly. This is the single easiest thing to miss in this whole section, and auth appears to work without it:
+**Required app setting, and poorly documented upstream:** `WEBSITE_AUTH_PRM_DEFAULT_WITH_SCOPES` must be set to `<public-base-url>/runtime/webhooks/mcp/access_as_user` (the app's own resource URI + its `access_as_user` scope). Without it, Easy Auth still enforces auth correctly but the PRM document omits its `scopes_supported` and the `401` response's `WWW-Authenticate` header comes back bare — no `scope`, no `resource_metadata` — which breaks RFC 9728 discovery for any client relying on that header rather than probing the PRM endpoint directly. This is the single easiest thing to miss in this whole section, and auth appears to work without it:
 ```
 az functionapp config appsettings set \
   --resource-group <server>-rg \
   --name <server>-func \
-  --settings WEBSITE_AUTH_PRM_DEFAULT_WITH_SCOPES="https://<server>-func.azurewebsites.net/runtime/webhooks/mcp/access_as_user"
+  --settings WEBSITE_AUTH_PRM_DEFAULT_WITH_SCOPES="<public-base-url>/runtime/webhooks/mcp/access_as_user"
 ```
 Restart after applying either of the above:
 ```
@@ -445,7 +447,7 @@ PowerShell:
 az functionapp config appsettings set `
   --resource-group <server>-rg `
   --name <server>-func `
-  --settings "OUTLOOK_WRITEBACK_TOKEN_PROXY_ENABLED=<true|false>" OUTLOOK_WRITEBACK_PUBLIC_BASE_URL=https://<subdomain>.example.com OUTLOOK_WRITEBACK_CONNECTOR_CLIENT_ID=<connector-app-id> "OUTLOOK_WRITEBACK_REFRESH_SCOPE=https://<subdomain>.example.com/runtime/webhooks/mcp/access_as_user offline_access"
+  --settings "OUTLOOK_WRITEBACK_TOKEN_PROXY_ENABLED=<true|false>" OUTLOOK_WRITEBACK_PUBLIC_BASE_URL=<public-base-url> OUTLOOK_WRITEBACK_CONNECTOR_CLIENT_ID=<connector-app-id> "OUTLOOK_WRITEBACK_REFRESH_SCOPE=<public-base-url>/runtime/webhooks/mcp/access_as_user offline_access"
 ```
 bash/Git Bash:
 ```bash
@@ -454,9 +456,9 @@ az functionapp config appsettings set \
   --name <server>-func \
   --settings \
     "OUTLOOK_WRITEBACK_TOKEN_PROXY_ENABLED=<true|false>" \
-    OUTLOOK_WRITEBACK_PUBLIC_BASE_URL=https://<subdomain>.example.com \
+    OUTLOOK_WRITEBACK_PUBLIC_BASE_URL=<public-base-url> \
     OUTLOOK_WRITEBACK_CONNECTOR_CLIENT_ID=<connector-app-id> \
-    "OUTLOOK_WRITEBACK_REFRESH_SCOPE=https://<subdomain>.example.com/runtime/webhooks/mcp/access_as_user offline_access"
+    "OUTLOOK_WRITEBACK_REFRESH_SCOPE=<public-base-url>/runtime/webhooks/mcp/access_as_user offline_access"
 ```
 
 #### Cutover
@@ -471,7 +473,7 @@ az functionapp config appsettings set \
    $cutoverDir = "$HOME/outlook-writeback-cutover"
    New-Item -ItemType Directory -Force $cutoverDir | Out-Null
    az rest --method GET --url $authUrl --output json | Set-Content "$cutoverDir/authsettings-before.json" -Encoding utf8NoBOM
-   curl.exe -s https://<subdomain>.example.com/.well-known/oauth-protected-resource/runtime/webhooks/mcp -o "$cutoverDir/prm-before.json"
+   curl.exe -s <public-base-url>/.well-known/oauth-protected-resource/runtime/webhooks/mcp -o "$cutoverDir/prm-before.json"
    ```
    bash/Git Bash:
    ```bash
@@ -479,7 +481,7 @@ az functionapp config appsettings set \
    cutover_dir="$HOME/outlook-writeback-cutover"
    mkdir -p "$cutover_dir"
    az rest --method GET --url "$auth_url" --output json > "$cutover_dir/authsettings-before.json"
-   curl -s https://<subdomain>.example.com/.well-known/oauth-protected-resource/runtime/webhooks/mcp -o "$cutover_dir/prm-before.json"
+   curl -s <public-base-url>/.well-known/oauth-protected-resource/runtime/webhooks/mcp -o "$cutover_dir/prm-before.json"
    ```
 2. Set the four app settings with the kill switch at `false`, then release. Discovery still names Entra, so clients see no change.
 3. Exclude `/oauth/token` only, using the commands below. Check that a disallowed grant and a wrong client ID are refused, that each refusal logs an `oauth_token:` entry in Application Insights, and that `/runtime/webhooks/mcp` and `/oauth/token/x` still return `401`.
@@ -587,7 +589,7 @@ Remove the whole mechanism once anthropics/claude-ai-mcp#228 is fixed and a week
 ### Validation checks
 
 The `Accept` header is checked *after* auth, so an unauthenticated 406 doesn't confirm anything about auth — always pair with the auth header when interpreting results:
-1. No `Authorization` header, correct `Accept: application/json, text/event-stream` → `401` plus `WWW-Authenticate: Bearer ... resource_metadata="https://<server>-func.azurewebsites.net/.well-known/oauth-protected-resource/runtime/webhooks/mcp"` (only once `WEBSITE_AUTH_PRM_DEFAULT_WITH_SCOPES` is set — see above).
+1. No `Authorization` header, correct `Accept: application/json, text/event-stream` → `401` plus `WWW-Authenticate: Bearer ... resource_metadata="<public-base-url>/.well-known/oauth-protected-resource/runtime/webhooks/mcp"` (only once `WEBSITE_AUTH_PRM_DEFAULT_WITH_SCOPES` is set — see above).
 2. Valid bearer token, missing/wrong `Accept` header → `406` (proves the request passed auth and reached content negotiation).
 3. Valid bearer token, correct `Accept` header → `200` plus a full MCP `initialize` JSON-RPC response. In practice the easiest way to confirm this one is a real `create_draft` call end to end from a connected client rather than a raw `curl` — the CLI's OAuth SDK manages the token internally and there's no simple way to extract it for a manual request.
 4. `GET /.well-known/oauth-protected-resource/runtime/webhooks/mcp` → `resource` is the full MCP URL and `authorization_servers` names this host, not `login.microsoftonline.com`.
@@ -599,7 +601,7 @@ The `Accept` header is checked *after* auth, so an unauthenticated 406 doesn't c
 Remove any existing `x-functions-key`-based registration, then re-add — **no `--client-secret`**, since the CLI uses the app's public-client (PKCE) registration, not the confidential one Easy Auth itself uses (see the client secret section above; passing one here throws `AADSTS700025`):
 ```
 claude mcp remove outlook-write
-claude mcp add --transport http outlook-write https://<server>-func.azurewebsites.net/runtime/webhooks/mcp \
+claude mcp add --transport http outlook-write <public-base-url>/runtime/webhooks/mcp \
   --client-id <connector-app-id> --callback-port <port>
 ```
 Pick any free high port for `--callback-port`; it just has to match a port you already registered under `publicClient.redirectUris` (both `http://localhost:<port>/callback` and `http://127.0.0.1:<port>/callback`).

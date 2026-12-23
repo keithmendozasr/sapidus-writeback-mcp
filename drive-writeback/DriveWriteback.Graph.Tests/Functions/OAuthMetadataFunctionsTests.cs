@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.Mvc;
 using DriveWriteback.Functions;
 using DriveWriteback.Graph.Tests.TestSupport;
 using DriveWriteback.OAuth;
+using Sapidus.Writeback.Shared.OAuth;
 
 namespace DriveWriteback.Graph.Tests.Functions;
 

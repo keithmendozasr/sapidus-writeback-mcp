@@ -1,14 +1,14 @@
 using System.Text.Json;
-using DriveWriteback.OAuth;
+using Sapidus.Writeback.Shared.OAuth;
 
-namespace DriveWriteback.Graph.Tests.OAuth;
+namespace Sapidus.Writeback.Shared.Tests.OAuth;
 
 [TestFixture]
 [Category("Unit")]
 public class OAuthMetadataBuilderTests
 {
-    private const string Issuer = "https://drive.example.com";
-    private const string Scope = "https://drive.example.com/runtime/webhooks/mcp/access_as_user";
+    private const string Issuer = "https://mcp.example.com";
+    private const string Scope = "https://mcp.example.com/runtime/webhooks/mcp/access_as_user";
 
     private static JsonElement ToJson<T>(T document) => JsonSerializer.SerializeToElement(document);
 

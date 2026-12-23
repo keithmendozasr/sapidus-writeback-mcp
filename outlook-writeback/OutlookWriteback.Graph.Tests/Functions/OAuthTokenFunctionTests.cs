@@ -78,4 +78,53 @@ public class OAuthTokenFunctionTests
     }
 
     private static string Basic(string credentials) => "Basic " + Convert.ToBase64String(Encoding.UTF8.GetBytes(credentials));
+
+    [Test]
+    public async Task RunAsync_adds_the_scope_to_a_scopeless_refresh_and_returns_entras_response()
+    {
+        var (result, response) = await PostAsync(RefreshBody);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(result.StatusCode, Is.EqualTo(200));
+            Assert.That(result.Content, Is.EqualTo("""{"access_token":"at-value"}"""));
+            Assert.That(response.ContentType, Does.StartWith("application/json"));
+            Assert.That(_forwardedForms.Single(), Does.Contain("scope=injected+offline_access"));
+            Assert.That(
+                _logger.Messages.Single(),
+                Does.Contain("outcome=forwarded grant=refresh_token scope-present=False resource-present=False rewritten=True status=200 error=none"));
+        });
+    }
+
+    [Test]
+    public async Task RunAsync_logs_entras_error_code_but_not_its_description()
+    {
+        _entra = StubEntra(HttpStatusCode.BadRequest, """{"error":"invalid_grant","error_description":"private detail"}""");
+
+        var (result, _) = await PostAsync(RefreshBody);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(result.StatusCode, Is.EqualTo(400));
+            Assert.That(result.Content, Does.Contain("private detail"));
+            Assert.That(_logger.Messages.Single(), Does.Contain("status=400 error=invalid_grant").And.Not.Contain("private detail"));
+        });
+    }
+
+    [Test]
+    public async Task RunAsync_never_logs_form_values_or_tokens()
+    {
+        await PostAsync(RefreshBody);
+        await PostAsync(RefreshBody.Replace("refresh_token&", "sneaky-grant&"));
+        await PostAsync(RefreshBody.Replace(ClientId, "wrong-client"));
+
+        Assert.That(
+            string.Join('\n', _logger.Messages),
+            Does.Not.Contain("s3cret")
+                .And.Not.Contain("rt-value")
+                .And.Not.Contain("at-value")
+                .And.Not.Contain("sneaky-grant")
+                .And.Not.Contain("wrong-client")
+                .And.Contain("grant=other"));
+    }
 }

@@ -177,7 +177,7 @@ Each server in this monorepo is already fully isolated per `../REPO-CONVENTIONS.
 **Reconciling with Easy Auth — three attempts, not one, because of the self-referencing app.** This Entra app is self-referencing (per the multi-client OAuth section above, the same App ID is both the public-client CLI registration *and* the exposed API), and Entra only resolves that unambiguously when there's exactly one candidate `identifierUri` per requested scope. That constraint rules out the two obvious approaches before the working one:
 
 1. **Wrong — add the new hostname's `identifierUris` alongside the old ones:** a PATCH to 4 entries (2 old forms + 2 new) broke the already-working connection with `AADSTS90009: Application '<app-id>' is requesting a token for itself. This scenario is supported only if resource is specified using the GUID based Application ID URI.` Fix at the time: revert to exactly the original 2 entries.
-2. **Wrong — leave `identifierUris` and `WEBSITE_AUTH_PRM_DEFAULT_WITH_SCOPES` alone entirely:** with `identifierUris` back to the old hostname only, a `401` against the *new* hostname still advertised the *old* hostname's scope (`WEBSITE_AUTH_PRM_DEFAULT_WITH_SCOPES` is a single static value, not derived per-request — only the PRM document's `resource` field is dynamic, from the request's Host header). A cached-token reconnect worked anyway, masking the problem; a later fresh authorize failed with `OAuth error: invalid_target - AADSTS9010010: The resource parameter provided in the request doesn't match with the requested scopes` — a client sending both a `resource` (matching the new hostname) and a `scope` (matching the old one) is asking Entra for two things that disagree.
+2. **Wrong — leave `identifierUris` and `WEBSITE_AUTH_PRM_DEFAULT_WITH_SCOPES` alone entirely:** with `identifierUris` back to the old hostname only, a `401` against the *new* hostname still advertised the *old* hostname's scope (`WEBSITE_AUTH_PRM_DEFAULT_WITH_SCOPES` is a single static value, not derived per-request). A cached-token reconnect worked anyway, masking the problem; a later fresh authorize failed with `OAuth error: invalid_target - AADSTS9010010: The resource parameter provided in the request doesn't match with the requested scopes` — a client sending both a `resource` (matching the new hostname) and a `scope` (matching the old one) is asking Entra for two things that disagree.
 3. **Right — swap, not add, in the same pass:**
 
    bash/Git Bash (as originally run for this server):
@@ -207,7 +207,9 @@ Each server in this monorepo is already fully isolated per `../REPO-CONVENTIONS.
    ```
    **`--headers "Content-Type=application/json"` is required** — Microsoft Graph rejects a PATCH/PUT that has a `--body` but no explicit `Content-Type` (`BadRequest: Write requests (excluding DELETE) must contain the Content-Type header declaration`), even though `az rest` sends valid JSON. ARM (`management.azure.com`) calls elsewhere in this doc haven't been observed to need this, only Graph (`graph.microsoft.com`) ones.
 
-   Both changes have to land together — updating only `identifierUris` would leave the advertised scope pointing at a URI the app no longer registers, breaking auth for everyone until the second command lands. There's no way to make both hostnames work for OAuth at once on this self-referencing app. A future server needing true dual-hostname support would need a non-self-referencing app split (separate app for the API vs. the public client) instead — not attempted here.
+   **Change the token proxy's settings in the same pass**, or discovery and refreshes keep naming the old hostname: `OUTLOOK_WRITEBACK_PUBLIC_BASE_URL` (`https://<server>.example.com`) and `OUTLOOK_WRITEBACK_REFRESH_SCOPE` (`https://<server>.example.com/runtime/webhooks/mcp/access_as_user offline_access`). See "OAuth token proxy and discovery documents" below for the commands.
+
+   All of these changes have to land together — updating only `identifierUris` would leave the advertised scope pointing at a URI the app no longer registers, breaking auth for everyone until the second command lands. There's no way to make both hostnames work for OAuth at once on this self-referencing app. A future server needing true dual-hostname support would need a non-self-referencing app split (separate app for the API vs. the public client) instead — not attempted here.
 
 **How to confirm it worked, across all three client surfaces:** an unauthenticated request against the new hostname should return `401` with `WWW-Authenticate`'s `scope` and the PRM document's `resource`/`scopes_supported` all reading the new hostname — they must agree. Then run a fresh (not reconnect) authorize on each client you use: Claude Code CLI, Claude Desktop (a confidential client — this needs a remove-and-re-add, an in-place URL edit isn't enough), and claude.ai's connector UI. The old hostname's `401` will now mirror the new hostname's scope back, so a fresh authorize there fails with the same `AADSTS9010010` in reverse. That's expected, per the cutover tradeoff above.
 
@@ -374,7 +376,13 @@ az rest --method PUT \
       "platform": { "enabled": true },
       "globalValidation": {
         "requireAuthentication": true,
-        "unauthenticatedClientAction": "Return401"
+        "unauthenticatedClientAction": "Return401",
+        "excludedPaths": [
+          "/.well-known/oauth-authorization-server",
+          "/.well-known/oauth-protected-resource",
+          "/.well-known/oauth-protected-resource/runtime/webhooks/mcp",
+          "/oauth/token"
+        ]
       },
       "identityProviders": {
         "azureActiveDirectory": {
@@ -397,7 +405,7 @@ az rest --method PUT \
 ```
 **Leave `allowedAudiences` and `defaultAuthorizationPolicy.allowedApplications` out** — the payload above omits both deliberately. Adding them looks like it should tighten validation, but it doesn't fix the bare-`WWW-Authenticate` symptom described below (that's the app setting's job) and it adds nothing here. Explicitly disabling the other built-in identity providers, on the other hand, does matter: it stops the ARM API silently defaulting them into an unconfigured-but-enabled state.
 
-**Required app setting, and poorly documented upstream:** `WEBSITE_AUTH_PRM_DEFAULT_WITH_SCOPES` must be set to `https://<server>-func.azurewebsites.net/runtime/webhooks/mcp/access_as_user` (the app's own resource URI + its `access_as_user` scope). Without it, Easy Auth still enforces auth correctly and the PRM document (`/.well-known/oauth-protected-resource`) still serves fine on its own, but the `401` response's `WWW-Authenticate` header comes back bare — no `scope`, no `resource_metadata` — which breaks RFC 9728 discovery for any client relying on that header rather than probing the PRM endpoint directly. This is the single easiest thing to miss in this whole section, and auth appears to work without it:
+**Required app setting, and poorly documented upstream:** `WEBSITE_AUTH_PRM_DEFAULT_WITH_SCOPES` must be set to `https://<server>-func.azurewebsites.net/runtime/webhooks/mcp/access_as_user` (the app's own resource URI + its `access_as_user` scope). Without it, Easy Auth still enforces auth correctly but the PRM document omits its `scopes_supported` and the `401` response's `WWW-Authenticate` header comes back bare — no `scope`, no `resource_metadata` — which breaks RFC 9728 discovery for any client relying on that header rather than probing the PRM endpoint directly. This is the single easiest thing to miss in this whole section, and auth appears to work without it:
 ```
 az functionapp config appsettings set \
   --resource-group <server>-rg \
@@ -409,13 +417,172 @@ Restart after applying either of the above:
 az functionapp restart --resource-group <server>-rg --name <server>-func
 ```
 
-### PRM endpoint — no custom code needed
+### OAuth token proxy and discovery documents
 
-`GET /.well-known/oauth-protected-resource` (and its `/runtime/webhooks/mcp`-suffixed sibling) is served natively by Easy Auth v2 once the above is live. It should return:
-```json
-{"resource":"https://<server>-func.azurewebsites.net","authorization_servers":["https://login.microsoftonline.com/<tenant-id>/v2.0"]}
+claude.ai refreshes its access token without a `scope`, and Entra rejects that for this self-referencing app with `AADSTS90009` ([anthropics/claude-ai-mcp#228](https://github.com/anthropics/claude-ai-mcp/issues/228)). This server works around it with four HTTP functions, which must be reachable without a bearer token and so are listed in `excludedPaths` above:
+
+| Path | Purpose |
+|---|---|
+| `/.well-known/oauth-authorization-server` | Names this host as the authorization server. Sign-in still happens on Entra's own pages. Lists `none` among the auth methods because the Claude Code CLI is a public client with no secret. |
+| `/.well-known/oauth-protected-resource` and `/.well-known/oauth-protected-resource/runtime/webhooks/mcp` | Replace the documents Easy Auth would generate, which name Entra directly and can't be configured otherwise. |
+| `/oauth/token` | Relays code exchanges and refreshes to Entra, adding a `scope` to a refresh that has none. Refuses every other grant and every client ID except the Connector app's. A missing client secret is not refused; Entra decides whether the credentials are sufficient. |
+
+Never exclude `/runtime/webhooks/mcp`: Easy Auth is the only thing protecting the tools. It also keeps generating the `401` response's `WWW-Authenticate` header, which points at the documents above.
+
+The proxy reads these app settings at startup. A missing one never stops the app from starting:
+
+| Setting | Value | If missing |
+|---|---|---|
+| `OUTLOOK_WRITEBACK_TOKEN_PROXY_ENABLED` | `true` to add the missing scope. This is the kill switch; it never relaxes the refusals. | Treated as `false` |
+| `OUTLOOK_WRITEBACK_REFRESH_SCOPE` | `<public-base-url>/runtime/webhooks/mcp/access_as_user offline_access` | Logs an error, forwards without adding a scope |
+| `OUTLOOK_WRITEBACK_PUBLIC_BASE_URL` | The `https://` origin clients connect to, with no path | Discovery documents return `503` |
+| `OUTLOOK_WRITEBACK_CONNECTOR_CLIENT_ID` | `<connector-app-id>`, not the boundary-7a `OUTLOOK_WRITEBACK_CLIENT_ID` | `/oauth/token` returns `503` |
+
+On a fresh deployment, set all four (with the switch at `true`), apply the `authsettingsV2` payload above, and only then deploy the app. Deploying first would leave `/runtime/webhooks/mcp` open to anyone until Easy Auth is on. To add the proxy to a deployment that is already serving clients, follow the cutover below instead. In the commands here, set the switch to `true` for a fresh deployment and `false` for the cutover, which turns it on later.
+
+PowerShell:
+```powershell
+az functionapp config appsettings set `
+  --resource-group <server>-rg `
+  --name <server>-func `
+  --settings "OUTLOOK_WRITEBACK_TOKEN_PROXY_ENABLED=<true|false>" OUTLOOK_WRITEBACK_PUBLIC_BASE_URL=https://<subdomain>.example.com OUTLOOK_WRITEBACK_CONNECTOR_CLIENT_ID=<connector-app-id> "OUTLOOK_WRITEBACK_REFRESH_SCOPE=https://<subdomain>.example.com/runtime/webhooks/mcp/access_as_user offline_access"
 ```
-No hand-rolled RFC 9728 shim endpoint is needed — the fallback considered in `docs/archive/` turned out to be unnecessary.
+bash/Git Bash:
+```bash
+az functionapp config appsettings set \
+  --resource-group <server>-rg \
+  --name <server>-func \
+  --settings \
+    "OUTLOOK_WRITEBACK_TOKEN_PROXY_ENABLED=<true|false>" \
+    OUTLOOK_WRITEBACK_PUBLIC_BASE_URL=https://<subdomain>.example.com \
+    OUTLOOK_WRITEBACK_CONNECTOR_CLIENT_ID=<connector-app-id> \
+    "OUTLOOK_WRITEBACK_REFRESH_SCOPE=https://<subdomain>.example.com/runtime/webhooks/mcp/access_as_user offline_access"
+```
+
+#### Cutover
+
+**Do not start until `drive-writeback`'s own proxy has logged a successful claude.ai refresh** (`rewritten=True` and `status=200`). If claude.ai doesn't refresh through that proxy, it won't through this one either.
+
+1. Save the current Easy Auth configuration and discovery document, as a record of what was there. **Keep these files outside the repo**: they contain the real subscription ID, tenant ID and Connector client ID, and this repo is public. Run steps 1 to 5 in the same shell session, since later steps reuse these variables.
+
+   PowerShell:
+   ```powershell
+   $authUrl = "https://management.azure.com/subscriptions/<sub-id>/resourceGroups/<server>-rg/providers/Microsoft.Web/sites/<server>-func/config/authsettingsV2?api-version=2022-03-01"
+   $cutoverDir = "$HOME/outlook-writeback-cutover"
+   New-Item -ItemType Directory -Force $cutoverDir | Out-Null
+   az rest --method GET --url $authUrl --output json | Set-Content "$cutoverDir/authsettings-before.json" -Encoding utf8NoBOM
+   curl.exe -s https://<subdomain>.example.com/.well-known/oauth-protected-resource/runtime/webhooks/mcp -o "$cutoverDir/prm-before.json"
+   ```
+   bash/Git Bash:
+   ```bash
+   auth_url="https://management.azure.com/subscriptions/<sub-id>/resourceGroups/<server>-rg/providers/Microsoft.Web/sites/<server>-func/config/authsettingsV2?api-version=2022-03-01"
+   cutover_dir="$HOME/outlook-writeback-cutover"
+   mkdir -p "$cutover_dir"
+   az rest --method GET --url "$auth_url" --output json > "$cutover_dir/authsettings-before.json"
+   curl -s https://<subdomain>.example.com/.well-known/oauth-protected-resource/runtime/webhooks/mcp -o "$cutover_dir/prm-before.json"
+   ```
+2. Set the four app settings with the kill switch at `false`, then release. Discovery still names Entra, so clients see no change.
+3. Exclude `/oauth/token` only, using the commands below. Check that a disallowed grant and a wrong client ID are refused, that each refusal logs an `oauth_token:` entry in Application Insights, and that `/runtime/webhooks/mcp` and `/oauth/token/x` still return `401`.
+
+   PowerShell:
+   ```powershell
+   $auth = $null
+   $auth = Get-Content "$cutoverDir/authsettings-before.json" -Raw | ConvertFrom-Json
+   $paths = @("/oauth/token")
+   if (-not $auth.properties.globalValidation)
+   {
+     Write-Warning "Could not read the Easy Auth configuration. Nothing was changed."
+   }
+   if ($auth.properties.globalValidation)
+   {
+     $auth.properties.globalValidation | Add-Member -NotePropertyName excludedPaths -NotePropertyValue $paths -Force
+     @{ properties = $auth.properties } | ConvertTo-Json -Depth 20 | Set-Content "$cutoverDir/authsettings-new.json" -Encoding utf8NoBOM
+     az rest --method PUT --url $authUrl --body "@$cutoverDir/authsettings-new.json"
+     az functionapp restart --resource-group <server>-rg --name <server>-func
+   }
+   ```
+   bash/Git Bash:
+   ```bash
+   paths='["/oauth/token"]'
+   if [ -n "$(jq '.properties.globalValidation // empty' "$cutover_dir/authsettings-before.json")" ]; then
+     jq --argjson paths "$paths" '{properties: (.properties | .globalValidation.excludedPaths = $paths)}' "$cutover_dir/authsettings-before.json" > "$cutover_dir/authsettings-new.json"
+     az rest --method PUT --url "$auth_url" --body "@$cutover_dir/authsettings-new.json"
+     az functionapp restart --resource-group <server>-rg --name <server>-func
+   else
+     echo "Could not read the Easy Auth configuration. Nothing was changed." >&2
+   fi
+   ```
+4. Set `OUTLOOK_WRITEBACK_TOKEN_PROXY_ENABLED=true`.
+5. Repeat step 3's commands with all four paths. This is the step that moves clients to the proxy. Run the validation checks below.
+6. Sign in again from the Claude Code CLI and call a tool. This comes first because it gives an answer immediately. An existing registration may keep using the token endpoint it already stored, so remove and re-add it (see "Migrate Claude Code CLI to OAuth" below). If the CLI can't sign in, roll back.
+7. Disconnect and reconnect the connector in Claude, so the client reads discovery again and stores the new token endpoint. The first refresh, about an hour later, should log `scope-present=False`, `rewritten=True` and `status=200`.
+
+This server is used roughly weekly, so for the week after the cutover, deliberately call it after idle gaps of more than an hour. Otherwise there may be too few refreshes to judge by.
+
+#### Rollback
+
+Configuration only, no redeploy:
+
+1. Exclude only `/oauth/token`. Easy Auth then serves its own discovery document again, naming Entra. These commands start from the live configuration, so they work in a new shell and keep any other Easy Auth change made since the cutover:
+
+   PowerShell:
+   ```powershell
+   $authUrl = "https://management.azure.com/subscriptions/<sub-id>/resourceGroups/<server>-rg/providers/Microsoft.Web/sites/<server>-func/config/authsettingsV2?api-version=2022-03-01"
+   $paths = @("/oauth/token")
+   $bodyFile = New-TemporaryFile
+   $auth = $null
+   $auth = az rest --method GET --url $authUrl --output json | Out-String | ConvertFrom-Json
+   if (-not $auth.properties.globalValidation)
+   {
+     Write-Warning "Could not read the Easy Auth configuration. Nothing was changed."
+   }
+   if ($auth.properties.globalValidation)
+   {
+     $auth.properties.globalValidation | Add-Member -NotePropertyName excludedPaths -NotePropertyValue $paths -Force
+     @{ properties = $auth.properties } | ConvertTo-Json -Depth 20 | Set-Content $bodyFile -Encoding utf8NoBOM
+     az rest --method PUT --url $authUrl --body "@$bodyFile"
+     az functionapp restart --resource-group <server>-rg --name <server>-func
+   }
+   ```
+   bash/Git Bash:
+   ```bash
+   auth_url="https://management.azure.com/subscriptions/<sub-id>/resourceGroups/<server>-rg/providers/Microsoft.Web/sites/<server>-func/config/authsettingsV2?api-version=2022-03-01"
+   paths='["/oauth/token"]'
+   live_file=$(mktemp)
+   body_file=$(mktemp)
+   az rest --method GET --url "$auth_url" --output json > "$live_file"
+   if [ -n "$(jq '.properties.globalValidation // empty' "$live_file")" ]; then
+     jq --argjson paths "$paths" '{properties: (.properties | .globalValidation.excludedPaths = $paths)}' "$live_file" > "$body_file"
+     az rest --method PUT --url "$auth_url" --body "@$body_file"
+     az functionapp restart --resource-group <server>-rg --name <server>-func
+   else
+     echo "Could not read the Easy Auth configuration. Nothing was changed." >&2
+   fi
+   ```
+2. Set `OUTLOOK_WRITEBACK_TOKEN_PROXY_ENABLED=false`.
+3. Disconnect and reconnect the connector, and sign in again from the CLI.
+
+Leave `/oauth/token` excluded until every client has reconnected, the CLI included. Clients that connected during the cutover still have it stored, and Easy Auth would answer their token requests with `401`. After that, repeat step 1 with an empty list (`$paths = @()` or `paths='[]'`).
+
+#### Checking refreshes
+
+The Entra sign-in log is the authoritative record of whether refreshes succeed. `90009` rows are refreshes that reached Entra without a scope. Non-interactive sign-ins need the beta endpoint.
+
+PowerShell — write the URL to a variable first, so the `$filter` escape survives:
+```powershell
+$url = "https://graph.microsoft.com/beta/auditLogs/signIns?`$filter=appId eq '<connector-app-id>' and signInEventTypes/any(t: t eq 'nonInteractiveUser')"
+az rest --method GET --url $url --query "value[].{time:createdDateTime,code:status.errorCode}" -o table
+```
+bash/Git Bash:
+```bash
+az rest --method GET \
+  --url "https://graph.microsoft.com/beta/auditLogs/signIns?\$filter=appId eq '<connector-app-id>' and signInEventTypes/any(t: t eq 'nonInteractiveUser')" \
+  --query "value[].{time:createdDateTime,code:status.errorCode}" -o table
+```
+
+**If `/oauth/token` is flooded:** nothing rate-limits it, and the app is capped at one instance, so junk requests could slow or block the tools. Take `/oauth/token` out of `excludedPaths` so Easy Auth rejects them before they reach the app. Token requests through the proxy, including new sign-ins, then fail until the path is excluded again or discovery is rolled back.
+
+Remove the whole mechanism once anthropics/claude-ai-mcp#228 is fixed and a week of refreshes confirms it, starting with the rollback above. The shared classes in `../shared/` can go only when `drive-writeback` has removed its proxy too.
 
 ### Validation checks
 
@@ -423,6 +590,9 @@ The `Accept` header is checked *after* auth, so an unauthenticated 406 doesn't c
 1. No `Authorization` header, correct `Accept: application/json, text/event-stream` → `401` plus `WWW-Authenticate: Bearer ... resource_metadata="https://<server>-func.azurewebsites.net/.well-known/oauth-protected-resource/runtime/webhooks/mcp"` (only once `WEBSITE_AUTH_PRM_DEFAULT_WITH_SCOPES` is set — see above).
 2. Valid bearer token, missing/wrong `Accept` header → `406` (proves the request passed auth and reached content negotiation).
 3. Valid bearer token, correct `Accept` header → `200` plus a full MCP `initialize` JSON-RPC response. In practice the easiest way to confirm this one is a real `create_draft` call end to end from a connected client rather than a raw `curl` — the CLI's OAuth SDK manages the token internally and there's no simple way to extract it for a manual request.
+4. `GET /.well-known/oauth-protected-resource/runtime/webhooks/mcp` → `resource` is the full MCP URL and `authorization_servers` names this host, not `login.microsoftonline.com`.
+5. `GET /.well-known/oauth-authorization-server` → `issuer` matches that `authorization_servers` entry exactly, `token_endpoint` is `/oauth/token` on the same host, and `token_endpoint_auth_methods_supported` includes `none`.
+6. `POST /oauth/token` with `grant_type=password` → `400 unsupported_grant_type`; with `grant_type=refresh_token&client_id=wrong` → `401 invalid_client`.
 
 ### Migrate Claude Code CLI to OAuth
 
@@ -433,6 +603,8 @@ claude mcp add --transport http outlook-write https://<server>-func.azurewebsite
   --client-id <connector-app-id> --callback-port <port>
 ```
 Pick any free high port for `--callback-port`; it just has to match a port you already registered under `publicClient.redirectUris` (both `http://localhost:<port>/callback` and `http://127.0.0.1:<port>/callback`).
+
+The CLI's sign-in page is still Entra's, but once the discovery documents above are live, its code exchange and refreshes go through `/oauth/token` like every other client's. The proxy never adds a secret, so the public-client registration keeps working.
 
 Running `/mcp` in the CLI attempts an automatic browser-redirect sign-in. If it fails with `SDK auth failed: Incompatible auth server: does not support dynamic client registration`, the CLI's normal flow couldn't complete (Entra has no DCR support, which is why `--client-id` is supplied manually in the first place) — the CLI falls back to exposing two synthetic tools on the server, `authenticate`/`complete_authentication`, for a manual auth-code flow: `authenticate` returns an `https://login.microsoftonline.com/.../authorize` URL to open in a browser; if the `localhost` redirect page doesn't load after sign-in (expected — nothing is listening there outside the CLI's own OAuth flow, depending on client version), copy the full URL from the address bar and pass it to `complete_authentication`.
 
@@ -453,11 +625,13 @@ cd outlook-writeback
 func start
 ```
 
-Prints the discovered function list on startup (confirms tool discovery instantly, rather than waiting on a deploy-and-poll loop) and exposes `http://localhost:7071/runtime/webhooks/mcp` for a full local transport check. Point `local.settings.json`'s `AzureWebJobsStorage` at the real storage account (or run Azurite) and set all four `OUTLOOK_WRITEBACK_*` values — `TENANT_ID`, `CLIENT_ID`, `KEY_VAULT_URI`, and `CONFIRMATION_SIGNING_KEY` — to exercise the real Key Vault + Entra app from a local run, via your own `az login` session (`DefaultAzureCredential` picks it up automatically). `CONFIRMATION_SIGNING_KEY` doesn't have to be the same value as the deployed secret for a local smoke test — any base64 string works, e.g. `openssl rand -base64 32` (bash) or `[Convert]::ToBase64String([System.Security.Cryptography.RandomNumberGenerator]::GetBytes(32))` (PowerShell).
+Prints the discovered function list on startup (confirms tool discovery instantly, rather than waiting on a deploy-and-poll loop) and exposes `http://localhost:7071/runtime/webhooks/mcp` for a full local transport check. Point `local.settings.json`'s `AzureWebJobsStorage` at the real storage account (or run Azurite) and set the four required `OUTLOOK_WRITEBACK_*` values — `TENANT_ID`, `CLIENT_ID`, `KEY_VAULT_URI`, and `CONFIRMATION_SIGNING_KEY` — to exercise the real Key Vault + Entra app from a local run, via your own `az login` session (`DefaultAzureCredential` picks it up automatically). `CONFIRMATION_SIGNING_KEY` doesn't have to be the same value as the deployed secret for a local smoke test — any base64 string works, e.g. `openssl rand -base64 32` (bash) or `[Convert]::ToBase64String([System.Security.Cryptography.RandomNumberGenerator]::GetBytes(32))` (PowerShell). The token proxy's four settings are optional: without them the tools still work, and the discovery and token endpoints return `503`.
 
 ## Known issue: Claude-side OAuth refresh gap for external-IdP connectors
 
-This server's boundary-7b OAuth (Easy Auth + Entra ID, per the multi-client OAuth section above) is affected by an open, currently-unfixed Claude-side bug — [anthropics/claude-ai-mcp#228](https://github.com/anthropics/claude-ai-mcp/issues/228) — where custom connectors backed by an external IdP (Entra ID is the case cited in the issue) don't get Claude's documented reactive/proactive token refresh applied. In practice the connector shows "Connected," but the access token forwarded on the next tool call has expired, and the call fails until the user manually reconnects it. Entra access tokens default to roughly a one-hour lifetime, so any invocation after an idle gap longer than that is likely to hit this — the less often you call the server, the more often you'll see it. See `docs/archive/` for the full writeup and the mitigation adopted (tool-level guidance to prompt a reconnect, plus an open action item to check the connector app's token-lifetime/Conditional Access configuration).
+claude.ai refreshes tokens for connectors backed by an external IdP without a `scope` — [anthropics/claude-ai-mcp#228](https://github.com/anthropics/claude-ai-mcp/issues/228), still unfixed upstream — and Entra rejects that for this server's self-referencing Connector app. The connector shows "Connected," but the access token forwarded on the next tool call has expired, and the call fails until the user manually reconnects it. Entra access tokens default to roughly a one-hour lifetime, so any call after a longer idle gap hits this.
+
+The token proxy works around it; see "OAuth token proxy and discovery documents" above. Until its cutover is done, or after a rollback, reconnecting manually is the only fix. See `docs/archive/` for the earlier mitigation (tool-level guidance to prompt a reconnect).
 
 ## Known dependency pin
 

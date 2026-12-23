@@ -86,4 +86,39 @@ public class EntraTokenForwarderTests
             Assert.That(response.Headers["Cache-Control"], Does.Contain("no-store"));
         });
     }
+
+    private static readonly TestCaseData<Exception, string>[] UnreachableCases =
+    [
+        new(new TaskCanceledException(), "Timeout"),
+        new(new HttpRequestException(HttpRequestError.NameResolutionError), "NameResolutionError"),
+        new(new HttpRequestException(HttpRequestError.SecureConnectionError), "SecureConnectionError"),
+    ];
+
+    [TestCaseSource(nameof(UnreachableCases))]
+    public async Task ForwardAsync_reports_why_entra_is_unreachable_after_one_attempt(Exception failure, string expectedReason)
+    {
+        var attempts = 0;
+        var handler = new StubHttpMessageHandler(_ =>
+        {
+            attempts++;
+
+            throw failure;
+        });
+
+        var result = await CreateForwarder(handler).ForwardAsync(Fields, basicCredentials: null);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(result, Is.EqualTo(new EntraTokenResult.Unreachable(expectedReason)));
+            Assert.That(attempts, Is.EqualTo(1));
+        });
+    }
+
+    [Test]
+    public void CreateHttpClient_times_out_after_15_seconds()
+    {
+        using var client = EntraTokenForwarder.CreateHttpClient();
+
+        Assert.That(client.Timeout, Is.EqualTo(TimeSpan.FromSeconds(15)));
+    }
 }

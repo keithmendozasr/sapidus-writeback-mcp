@@ -59,4 +59,31 @@ public class OAuthMetadataFunctionsTests
                 Is.EqualTo("https://outlook.example.com/runtime/webhooks/mcp"));
         });
     }
+
+    [Test]
+    public void Every_document_returns_503_and_logs_an_error_without_a_base_url()
+    {
+        var functions = CreateFunctions(Options with { PublicBaseUrl = null });
+
+        IActionResult[] results =
+            [functions.GetAuthorizationServer(null!), functions.GetProtectedResource(null!), functions.GetMcpProtectedResource(null!)];
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(results.Select(r => (r as StatusCodeResult)?.StatusCode), Is.All.EqualTo(503));
+            Assert.That(_logger.Messages, Has.Count.EqualTo(3).And.All.Contains("OUTLOOK_WRITEBACK_PUBLIC_BASE_URL"));
+        });
+    }
+
+    [Test]
+    public void Missing_resource_scopes_are_logged_but_the_document_is_still_served()
+    {
+        var result = CreateFunctions(Options with { ResourceScopes = [] }).GetProtectedResource(null!);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(result, Is.InstanceOf<JsonResult>());
+            Assert.That(_logger.Messages.Single(), Does.Contain("WEBSITE_AUTH_PRM_DEFAULT_WITH_SCOPES is not set"));
+        });
+    }
 }

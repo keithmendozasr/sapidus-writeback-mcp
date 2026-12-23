@@ -51,6 +51,15 @@ public class OAuthMetadataBuilderTests
         });
     }
 
+    [TestCase("client_secret_post")]
+    [TestCase("client_secret_post", "client_secret_basic", "none")]
+    public void BuildAuthorizationServer_advertises_exactly_the_auth_methods_it_is_given(params string[] authMethods)
+    {
+        var json = ToJson(new OAuthMetadataBuilder(Issuer, "tenant-id", [Scope], authMethods).BuildAuthorizationServer());
+
+        Assert.That(Strings(json, "token_endpoint_auth_methods_supported"), Is.EqualTo(authMethods));
+    }
+
     [TestCase("")]
     [TestCase("/runtime/webhooks/mcp")]
     public void BuildProtectedResource_appends_the_path_suffix_and_names_this_host_as_authorization_server(string pathSuffix)

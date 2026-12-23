@@ -8,6 +8,7 @@ using Microsoft.AspNetCore.WebUtilities;
 using Microsoft.Azure.Functions.Worker;
 using Microsoft.Extensions.Logging;
 using DriveWriteback.OAuth;
+using Sapidus.Writeback.Shared.OAuth;
 
 namespace DriveWriteback.Functions;
 

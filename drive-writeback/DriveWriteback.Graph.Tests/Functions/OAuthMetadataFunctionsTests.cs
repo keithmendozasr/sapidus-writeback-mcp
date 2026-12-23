@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.Mvc;
 using DriveWriteback.Functions;
 using DriveWriteback.Graph.Tests.TestSupport;
 using DriveWriteback.OAuth;
+using Sapidus.Writeback.Shared.OAuth;
 
 namespace DriveWriteback.Graph.Tests.Functions;
 
@@ -30,6 +31,16 @@ public class OAuthMetadataFunctionsTests
         var result = CreateFunctions(Options).GetAuthorizationServer(null!) as JsonResult;
 
         Assert.That((result?.Value as AuthorizationServerMetadata)?.Issuer, Is.EqualTo("https://drive.example.com"));
+    }
+
+    [Test]
+    public void GetAuthorizationServer_advertises_only_the_client_secret_auth_methods()
+    {
+        var result = CreateFunctions(Options).GetAuthorizationServer(null!) as JsonResult;
+
+        Assert.That(
+            (result?.Value as AuthorizationServerMetadata)?.TokenEndpointAuthMethodsSupported,
+            Is.EqualTo(new[] { "client_secret_post", "client_secret_basic" }));
     }
 
     [Test]

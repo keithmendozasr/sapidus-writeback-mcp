@@ -1,6 +1,6 @@
 using System.Text.Json.Serialization;
 
-namespace DriveWriteback.OAuth;
+namespace Sapidus.Writeback.Shared.OAuth;
 
 public sealed record AuthorizationServerMetadata(
     [property: JsonPropertyName("issuer")] string Issuer,
@@ -21,9 +21,13 @@ public sealed record ProtectedResourceMetadata(
 
 /// <summary>
 /// Builds the RFC 8414 and RFC 9728 documents that name this host as the authorization server while
-/// sign-in stays on Entra. Holds no server identity, so it can move to shared/ unchanged.
+/// sign-in stays on Entra.
 /// </summary>
-public sealed class OAuthMetadataBuilder(string issuer, string tenantId, IReadOnlyList<string> resourceScopes)
+public sealed class OAuthMetadataBuilder(
+    string issuer,
+    string tenantId,
+    IReadOnlyList<string> resourceScopes,
+    IReadOnlyList<string> tokenEndpointAuthMethods)
 {
     public AuthorizationServerMetadata BuildAuthorizationServer() =>
         new(
@@ -33,7 +37,7 @@ public sealed class OAuthMetadataBuilder(string issuer, string tenantId, IReadOn
             ResponseTypesSupported: ["code"],
             GrantTypesSupported: [TokenRequestRules.AuthorizationCodeGrant, TokenRequestRules.RefreshTokenGrant],
             CodeChallengeMethodsSupported: ["S256"],
-            TokenEndpointAuthMethodsSupported: ["client_secret_post", "client_secret_basic"],
+            TokenEndpointAuthMethodsSupported: tokenEndpointAuthMethods,
             ScopesSupported: [.. resourceScopes, "offline_access"]);
 
     public ProtectedResourceMetadata BuildProtectedResource(string pathSuffix) =>

@@ -1,13 +1,13 @@
-using DriveWriteback.OAuth;
+using Sapidus.Writeback.Shared.OAuth;
 
-namespace DriveWriteback.Graph.Tests.OAuth;
+namespace Sapidus.Writeback.Shared.Tests.OAuth;
 
 [TestFixture]
 [Category("Unit")]
 public class TokenRequestRulesTests
 {
     private const string ClientId = "11111111-1111-1111-1111-111111111111";
-    private const string Scope = "https://drive.example.com/runtime/webhooks/mcp/access_as_user offline_access";
+    private const string Scope = "https://mcp.example.com/runtime/webhooks/mcp/access_as_user offline_access";
 
     private static TokenRequestDecision Evaluate(
         string? scopeToInject,
@@ -99,6 +99,21 @@ public class TokenRequestRulesTests
         var decision = Evaluate(Scope, ClientId, ("grant_type", "refresh_token"));
 
         Assert.That(decision, Is.InstanceOf<TokenRequestDecision.Forward>());
+    }
+
+    [TestCase("authorization_code")]
+    [TestCase("refresh_token")]
+    public void Evaluate_accepts_a_public_client_that_sends_no_secret(string grantType)
+    {
+        var decision = Evaluate(Scope, null, ("grant_type", grantType), ("client_id", ClientId));
+
+        var forward = decision as TokenRequestDecision.Forward;
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(forward, Is.Not.Null);
+            Assert.That(forward?.Fields.ContainsKey("client_secret"), Is.False);
+        });
     }
 
     [Test]

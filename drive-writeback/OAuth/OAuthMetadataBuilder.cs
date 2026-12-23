@@ -1,4 +1,5 @@
 using System.Text.Json.Serialization;
+using Sapidus.Writeback.Shared.OAuth;
 
 namespace DriveWriteback.OAuth;
 

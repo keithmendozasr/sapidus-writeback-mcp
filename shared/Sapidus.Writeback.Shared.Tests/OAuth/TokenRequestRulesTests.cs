@@ -1,13 +1,13 @@
-using DriveWriteback.OAuth;
+using Sapidus.Writeback.Shared.OAuth;
 
-namespace DriveWriteback.Graph.Tests.OAuth;
+namespace Sapidus.Writeback.Shared.Tests.OAuth;
 
 [TestFixture]
 [Category("Unit")]
 public class TokenRequestRulesTests
 {
     private const string ClientId = "11111111-1111-1111-1111-111111111111";
-    private const string Scope = "https://drive.example.com/runtime/webhooks/mcp/access_as_user offline_access";
+    private const string Scope = "https://mcp.example.com/runtime/webhooks/mcp/access_as_user offline_access";
 
     private static TokenRequestDecision Evaluate(
         string? scopeToInject,

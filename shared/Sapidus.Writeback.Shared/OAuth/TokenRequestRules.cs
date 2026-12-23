@@ -1,4 +1,4 @@
-namespace DriveWriteback.OAuth;
+namespace Sapidus.Writeback.Shared.OAuth;
 
 public abstract record TokenRequestDecision
 {
@@ -13,7 +13,7 @@ public abstract record TokenRequestDecision
 
 /// <summary>
 /// Decides whether an anonymous token request may be relayed to the identity provider, and adds a
-/// scope to a refresh that lacks one. Holds no server identity, so it can move to shared/ unchanged.
+/// scope to a refresh that lacks one.
 /// </summary>
 public static class TokenRequestRules
 {

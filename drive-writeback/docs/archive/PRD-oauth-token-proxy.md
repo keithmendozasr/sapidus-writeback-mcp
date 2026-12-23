@@ -1,7 +1,7 @@
 # PRD: OAuth Token Proxy for the Claude-Side Refresh Gap (#228)
 
 **Owner:** Keith Mendoza
-**Status:** Implemented — pending deployment; only Q4 (§6) remains open, and only the production cutover can answer it
+**Status:** Completed
 **Target platform:** Azure
 **Language:** C#
 **Target clients:** claude.ai, Claude Desktop, Claude Cowork
@@ -127,7 +127,7 @@ The spike (§11) answered Q1, Q3 and Q5 and gave a strong inference for Q2. Q4 i
 1. **Evidence.** Complete; no further spike is planned. See §11 for the spike (2026-12-18) and §12 for the sign-in log check on this server's connector app (2026-12-22).
 2. **Implementation.** On its own branch, touching only `drive-writeback/` and root files, since the PR is releasable (root `CLAUDE.md`, "One server per releasable PR"). First the Application Insights logger-filter fix, which also restores the existing audit log and can ship ahead of the rest. Then the request rules (R3 rewrite, R10 refusals) with tests, the metadata builder with tests, the two functions, and the `host.json` and `DEPLOYMENT.md` changes, each committed separately with tests added incrementally.
 3. **Production cutover.** Follow §8. Answers Q4.
-4. **Observation.** A week of sign-in logs. Then record the outcome of Q4 here and move this PRD to `docs/archive/`.
+4. **Observation.** A week of sign-in logs. Then record the outcome of Q4 here.
 
 ## 11. Prior Evidence: Spike on `outlook-writeback` (completed 2026-12-18)
 

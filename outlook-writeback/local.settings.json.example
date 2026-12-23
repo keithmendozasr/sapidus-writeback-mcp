@@ -6,6 +6,10 @@
     "OUTLOOK_WRITEBACK_TENANT_ID": "<App registration tenant>",
     "OUTLOOK_WRITEBACK_CLIENT_ID": "<App registration client>",
     "OUTLOOK_WRITEBACK_KEY_VAULT_URI": "<Azure function's Keyvault URL>",
-    "OUTLOOK_WRITEBACK_CONFIRMATION_SIGNING_KEY": "<base64 HMAC key for delete_event confirmation tokens>"
+    "OUTLOOK_WRITEBACK_CONFIRMATION_SIGNING_KEY": "<base64 HMAC key for delete_event confirmation tokens>",
+    "OUTLOOK_WRITEBACK_TOKEN_PROXY_ENABLED": "false",
+    "OUTLOOK_WRITEBACK_REFRESH_SCOPE": "<public base URL>/runtime/webhooks/mcp/access_as_user offline_access",
+    "OUTLOOK_WRITEBACK_PUBLIC_BASE_URL": "<https origin clients connect to>",
+    "OUTLOOK_WRITEBACK_CONNECTOR_CLIENT_ID": "<Connector app registration client>"
   }
 }

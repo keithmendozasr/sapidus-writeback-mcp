@@ -29,4 +29,7 @@ Run from the repo root unless noted:
 - **Return tool input problems as result text, not exceptions** — an exception reaches the agent only as a generic failure. `create_event`/`update_event` do this via `Functions/ToolInput.cs`; `create_draft`/`update_draft` still throw for blank/duplicate recipients.
 - Graph silently ignores a recurrence PATCHed onto an occurrence, and the M365 connector only returns occurrence IDs, so `UpdateEventAsync` redirects to the series master. Removing recurrence is unsupported because Graph's behavior for `recurrence: null` is undocumented.
 - Drafts with attachments are rejected outright.
+- **The OAuth token proxy (`OAuth/`, `Functions/OAuth*.cs`) is anonymous.** Easy Auth's `excludedPaths` lists exactly its four paths; never add `/runtime/webhooks/mcp`. `/oauth/token` must refuse everything except the Connector app's own code exchanges and refreshes, whatever the kill switch says, and must never log form values. See `DEPLOYMENT.md`'s "OAuth token proxy and discovery documents" section.
+- **Claude Code CLI is a public client of the same Connector app.** The proxy must keep accepting requests with no client secret, must never add one, and must keep advertising `none` as an auth method.
+- The proxy's request rules and metadata builder live in `../shared/` and are used by `drive-writeback` too. The code that forwards live credentials (`EntraTokenForwarder`) is deliberately per-server.
 - Event/draft IDs come from the M365 connector's read/search tools (shared Graph ID space). Never implement read/search here.

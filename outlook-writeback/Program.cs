@@ -9,6 +9,7 @@ using OutlookWriteback.Auth;
 using OutlookWriteback.Graph;
 using OutlookWriteback.Graph.Auth;
 using OutlookWriteback.Graph.Confirmation;
+using OutlookWriteback.OAuth;
 using Sapidus.Writeback.Shared.Confirmation;
 
 var builder = FunctionsApplication.CreateBuilder(args);
@@ -58,5 +59,8 @@ builder.Services.AddSingleton(new ConfirmationTokenService(Convert.FromBase64Str
 builder.Services.AddSingleton(sp => new EventDeletionService(
     sp.GetRequiredService<OutlookGraphClient>(),
     sp.GetRequiredService<ConfirmationTokenService>()));
+
+builder.Services.AddSingleton(OAuthProxyOptions.Load(tenantId, Environment.GetEnvironmentVariable));
+builder.Services.AddSingleton(new EntraTokenForwarder(EntraTokenForwarder.CreateHttpClient(), tenantId));
 
 builder.Build().Run();

@@ -127,4 +127,42 @@ public class OAuthTokenFunctionTests
                 .And.Not.Contain("wrong-client")
                 .And.Contain("grant=other"));
     }
+
+    [Test]
+    public async Task RunAsync_relays_basic_credentials()
+    {
+        var authorization = Basic($"{ClientId}:s3cret");
+
+        var (result, _) = await PostAsync("grant_type=refresh_token&refresh_token=rt", authorization: authorization);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(result.StatusCode, Is.EqualTo(200));
+            Assert.That(_entra.LastRequest!.Headers.Authorization!.ToString(), Is.EqualTo(authorization));
+        });
+    }
+
+    [Test]
+    public async Task RunAsync_drops_a_bearer_header()
+    {
+        await PostAsync(RefreshBody, authorization: "Bearer not-a-token");
+
+        Assert.That(_entra.LastRequest!.Headers.Authorization, Is.Null);
+    }
+
+    [TestCase("Basic")]
+    [TestCase("Basic %%%")]
+    [TestCase("Basic bm8tc2VwYXJhdG9y")]
+    public async Task RunAsync_refuses_malformed_basic_credentials(string authorization)
+    {
+        var (result, response) = await PostAsync(RefreshBody, authorization: authorization);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(result.StatusCode, Is.EqualTo(401));
+            Assert.That(result.Content, Is.EqualTo("""{"error":"invalid_client"}"""));
+            Assert.That(response.Headers.WWWAuthenticate.ToString(), Is.EqualTo("Basic"));
+            Assert.That(_entra.LastRequest, Is.Null);
+        });
+    }
 }

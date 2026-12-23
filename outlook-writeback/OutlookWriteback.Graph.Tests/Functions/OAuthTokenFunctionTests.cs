@@ -273,4 +273,19 @@ public class OAuthTokenFunctionTests
             Assert.That(_entra.LastRequest, Is.Null);
         });
     }
+
+    [Test]
+    public async Task RunAsync_returns_503_when_entra_times_out()
+    {
+        _entra = new StubHttpMessageHandler(_ => throw new TaskCanceledException());
+
+        var (result, _) = await PostAsync(RefreshBody);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That((result.StatusCode, result.Content), Is.EqualTo((503, """{"error":"temporarily_unavailable"}""")));
+            Assert.That(_logger.Messages.Single(), Does.Contain("outcome=upstream-unavailable reason=Timeout grant=refresh_token"));
+            Assert.That(_logger.Levels.Single(), Is.EqualTo(LogLevel.Warning));
+        });
+    }
 }

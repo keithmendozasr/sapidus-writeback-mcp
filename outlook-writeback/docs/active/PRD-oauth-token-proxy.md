@@ -1,13 +1,13 @@
 # PRD: OAuth Token Proxy for the Claude-Side Refresh Gap (#228)
 
 **Owner:** Keith Mendoza
-**Status:** Accepted — not started
+**Status:** Implemented — pending deployment; Q4, Q6 and Q7 (§6) remain open until the production cutover
 **Target platform:** Azure
 **Language:** C#
 **Target clients:** claude.ai, Claude Desktop, Claude Cowork, Claude Code CLI
 **Repo location:** `sapidus-writeback-mcp/outlook-writeback/`
 **Upstream issue:** [anthropics/claude-ai-mcp#228](https://github.com/anthropics/claude-ai-mcp/issues/228)
-**Based on:** `drive-writeback/docs/active/PRD-oauth-token-proxy.md`, shipped in `drive-writeback` 0.3.0. The main differences are the Claude Code CLI (R12), the move of the reusable core into `shared/` (§5), and the cutover waiting on that server's result (§8).
+**Based on:** `drive-writeback/docs/archive/PRD-oauth-token-proxy.md`, shipped in `drive-writeback` 0.3.0. The main differences are the Claude Code CLI (R12), the move of the reusable core into `shared/` (§5), and the cutover waiting on that server's result (§8).
 
 ---
 

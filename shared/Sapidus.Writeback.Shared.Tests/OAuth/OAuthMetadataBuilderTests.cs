@@ -10,6 +10,9 @@ public class OAuthMetadataBuilderTests
     private const string Issuer = "https://mcp.example.com";
     private const string Scope = "https://mcp.example.com/runtime/webhooks/mcp/access_as_user";
 
+    private static OAuthMetadataBuilder CreateBuilder(params string[] scopes) =>
+        new(Issuer, "tenant-id", scopes, ["client_secret_post", "client_secret_basic"]);
+
     private static JsonElement ToJson<T>(T document) => JsonSerializer.SerializeToElement(document);
 
     private static string[] Strings(JsonElement document, string name) =>
@@ -18,7 +21,7 @@ public class OAuthMetadataBuilderTests
     [Test]
     public void BuildAuthorizationServer_names_this_host_for_tokens_and_entra_for_sign_in()
     {
-        var json = ToJson(new OAuthMetadataBuilder(Issuer, "tenant-id", [Scope]).BuildAuthorizationServer());
+        var json = ToJson(CreateBuilder(Scope).BuildAuthorizationServer());
 
         Assert.Multiple(() =>
         {
@@ -34,7 +37,7 @@ public class OAuthMetadataBuilderTests
     [Test]
     public void BuildAuthorizationServer_lists_the_supported_capabilities()
     {
-        var json = ToJson(new OAuthMetadataBuilder(Issuer, "tenant-id", [Scope]).BuildAuthorizationServer());
+        var json = ToJson(CreateBuilder(Scope).BuildAuthorizationServer());
 
         Assert.Multiple(() =>
         {
@@ -52,7 +55,7 @@ public class OAuthMetadataBuilderTests
     [TestCase("/runtime/webhooks/mcp")]
     public void BuildProtectedResource_appends_the_path_suffix_and_names_this_host_as_authorization_server(string pathSuffix)
     {
-        var json = ToJson(new OAuthMetadataBuilder(Issuer, "tenant-id", [Scope]).BuildProtectedResource(pathSuffix));
+        var json = ToJson(CreateBuilder(Scope).BuildProtectedResource(pathSuffix));
 
         Assert.Multiple(() =>
         {
@@ -65,7 +68,7 @@ public class OAuthMetadataBuilderTests
     [Test]
     public void BuildProtectedResource_omits_scopes_supported_when_no_scope_is_known()
     {
-        var json = ToJson(new OAuthMetadataBuilder(Issuer, "tenant-id", []).BuildProtectedResource(""));
+        var json = ToJson(CreateBuilder().BuildProtectedResource(""));
 
         Assert.That(json.TryGetProperty("scopes_supported", out _), Is.False);
     }

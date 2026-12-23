@@ -23,7 +23,11 @@ public sealed record ProtectedResourceMetadata(
 /// Builds the RFC 8414 and RFC 9728 documents that name this host as the authorization server while
 /// sign-in stays on Entra.
 /// </summary>
-public sealed class OAuthMetadataBuilder(string issuer, string tenantId, IReadOnlyList<string> resourceScopes)
+public sealed class OAuthMetadataBuilder(
+    string issuer,
+    string tenantId,
+    IReadOnlyList<string> resourceScopes,
+    IReadOnlyList<string> tokenEndpointAuthMethods)
 {
     public AuthorizationServerMetadata BuildAuthorizationServer() =>
         new(
@@ -33,7 +37,7 @@ public sealed class OAuthMetadataBuilder(string issuer, string tenantId, IReadOn
             ResponseTypesSupported: ["code"],
             GrantTypesSupported: [TokenRequestRules.AuthorizationCodeGrant, TokenRequestRules.RefreshTokenGrant],
             CodeChallengeMethodsSupported: ["S256"],
-            TokenEndpointAuthMethodsSupported: ["client_secret_post", "client_secret_basic"],
+            TokenEndpointAuthMethodsSupported: tokenEndpointAuthMethods,
             ScopesSupported: [.. resourceScopes, "offline_access"]);
 
     public ProtectedResourceMetadata BuildProtectedResource(string pathSuffix) =>

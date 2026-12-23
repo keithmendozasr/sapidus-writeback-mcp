@@ -11,6 +11,8 @@ public sealed class OAuthMetadataFunctions(OAuthProxyOptions options, ILogger<OA
 {
     private const string McpPath = "/runtime/webhooks/mcp";
 
+    private static readonly string[] TokenEndpointAuthMethods = ["client_secret_post", "client_secret_basic"];
+
     [Function("OAuthAuthorizationServerMetadata")]
     public IActionResult GetAuthorizationServer(
         [HttpTrigger(AuthorizationLevel.Anonymous, "get", Route = ".well-known/oauth-authorization-server")] HttpRequest request) =>
@@ -40,6 +42,12 @@ public sealed class OAuthMetadataFunctions(OAuthProxyOptions options, ILogger<OA
             logger.LogError("oauth_metadata: WEBSITE_AUTH_PRM_DEFAULT_WITH_SCOPES is not set; the metadata omits this server's scope.");
         }
 
-        return new JsonResult(build(new OAuthMetadataBuilder(publicBaseUrl, options.TenantId, options.ResourceScopes)));
+        var builder = new OAuthMetadataBuilder(
+            publicBaseUrl,
+            options.TenantId,
+            options.ResourceScopes,
+            TokenEndpointAuthMethods);
+
+        return new JsonResult(build(builder));
     }
 }
